@@ -420,10 +420,38 @@ describe("expiry and kill switch", () => {
     expect(authorization.receipt.timestamp).toBe("2030-01-01T00:00:00.000Z");
   });
 
+  it("keeps the sampled epoch when the caller mutates the clock Date", async () => {
+    const clockDate = new Date("2030-01-01T00:00:00.000Z");
+    const { keys, signed } = await issued({ expiresAt: "2031-01-01T00:00:00.000Z" });
+    const ledger = new ExecutionLedger(keys, { clock: () => clockDate });
+    const authorization = await ledger.authorize({
+      mandate: signed,
+      call: pay("1.00"),
+      isRevoked: () => {
+        clockDate.setUTCFullYear(2099);
+        return false;
+      },
+    });
+    expect(authorization.decision.decision).toBe("ALLOW");
+    expect(authorization.receipt.timestamp).toBe("2030-01-01T00:00:00.000Z");
+
+    const injected = new Date("2030-06-01T00:00:00.000Z");
+    const direct = await verifyCall(signed, pay("1.00", { now: injected }), {
+      ...options(keys),
+      isRevoked: () => {
+        injected.setUTCFullYear(2099);
+        return false;
+      },
+    });
+    expect(direct.decision).toBe("ALLOW");
+  });
+
   it("rejects non-UTC, malformed, and impossible timestamps", async () => {
     expect(parseUtcTimestamp("2031-06-15T00:00:00Z")).toBe(Date.parse("2031-06-15T00:00:00.000Z"));
     expect(parseUtcTimestamp("2031-06-15T00:00:00.000Z")).toBe(Date.UTC(2031, 5, 15));
     expect(parseUtcTimestamp("2024-02-29T23:59:59.999Z")).toBe(Date.UTC(2024, 1, 29, 23, 59, 59, 999));
+    expect(parseUtcTimestamp("0100-01-01T00:00:00Z")).toBe(Date.UTC(100, 0, 1));
+    expect(parseUtcTimestamp("9999-12-31T23:59:59.999Z")).toBe(Date.UTC(9999, 11, 31, 23, 59, 59, 999));
     for (const bad of [
       "2031-06-15T00:00:00+00:00",
       "2031-06-15T00:00:00.000+00:00",
@@ -441,6 +469,9 @@ describe("expiry and kill switch", () => {
       "2031-00-01T00:00:00.000Z",
       "2031-06-15T24:00:00.000Z",
       "2031-06-15T00:60:00.000Z",
+      "0010-01-01T00:00:00Z",
+      "0099-12-31T23:59:59.999Z",
+      "0000-01-01T00:00:00Z",
     ]) {
       expect(() => parseUtcTimestamp(bad), bad).toThrow(TimeError);
     }

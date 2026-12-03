@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { verifyLedgerChain } from "@dasenix/core";
-import { withMoneyGuard } from "./guard.js";
+import { withMoneyGuard, type MoneyCommand } from "./guard.js";
 import { MandateSession } from "./session.js";
 
 async function session(overrides: { audience?: string; tenant?: string; currency?: string; maxPerCall?: string; maxTotal?: string } = {}) {
@@ -131,6 +131,79 @@ describe("withMoneyGuard", () => {
     await expect(pay("100")({})).resolves.toEqual({ ok: true });
     expect(yen.spent()).toBe("100");
     expect(yen.receipts().at(-1)).toMatchObject({ amount: "100", currency: "JPY", decision: "ALLOW" });
+  });
+
+  it("executes the frozen authorized command and ignores observer mutation", async () => {
+    const authority = await session();
+    const input = { amount: "10.5", currency: "USD", to: "vendor:alpine-parts", memo: "invoice 441" };
+    let command: MoneyCommand<typeof input> | undefined;
+    let observedReceipt: { amount: string; counterparty: string } | undefined;
+    const transfer = withMoneyGuard<typeof input, { amount: string; currency: string; recipient: string }>(
+      "payments.transfer",
+      async (authorized) => {
+        command = authorized;
+        return {
+          amount: authorized.amount,
+          currency: authorized.currency,
+          recipient: authorized.recipient,
+        };
+      },
+      {
+        session: authority,
+        caller: { ...caller },
+        amount: (args) => args.amount,
+        currency: (args) => args.currency,
+        counterparty: (args) => args.to,
+        onRecorded: (event) => {
+          observedReceipt = event.receipt;
+          input.amount = "999.00";
+          input.to = "vendor:mutated";
+          const mutableArgs = event.args as { amount?: string; to?: string; memo?: string };
+          const mutableReceipt = event.receipt as { amount: string; counterparty: string };
+          expect(Object.isFrozen(event.args)).toBe(true);
+          expect(Object.isFrozen(event.receipt)).toBe(true);
+          expect(Object.isFrozen(event.decision)).toBe(true);
+          expect(() => {
+            mutableArgs.amount = "1.00";
+          }).toThrow(TypeError);
+          expect(() => {
+            mutableReceipt.amount = "1.00";
+          }).toThrow(TypeError);
+          expect(() => {
+            (event.decision as { decision: string }).decision = "DENY";
+          }).toThrow(TypeError);
+        },
+      },
+    );
+
+    await expect(transfer(input)).resolves.toEqual({
+      amount: "10.50",
+      currency: "USD",
+      recipient: "vendor:alpine-parts",
+    });
+    expect(command?.amount).toBe("10.50");
+    expect(command?.currency).toBe("USD");
+    expect(command?.recipient).toBe("vendor:alpine-parts");
+    expect(command?.caller.subject).toBe(caller.subject);
+    expect(Object.isFrozen(command)).toBe(true);
+    expect(Object.isFrozen(command?.args)).toBe(true);
+    expect(command?.args).not.toBe(input);
+    expect(command?.args.amount).toBe("10.5");
+    expect(command?.args.to).toBe("vendor:alpine-parts");
+
+    const stored = authority.receipts()[0];
+    expect(stored).toMatchObject({
+      amount: "10.50",
+      currency: "USD",
+      counterparty: "vendor:alpine-parts",
+      decision: "ALLOW",
+    });
+    expect(stored).not.toBe(observedReceipt);
+    expect(() => {
+      if (stored) (stored as { amount: string }).amount = "0.01";
+    }).toThrow(TypeError);
+    expect(authority.receipts()[0]?.amount).toBe("10.50");
+    expect(await verifyLedgerChain(authority.receipts(), authority.publicKey)).toMatchObject({ valid: true, checked: 1 });
   });
 
   it("leaves the ALLOW authorization receipt in place when settlement throws", async () => {

@@ -19,11 +19,25 @@ export class MandateDeniedError extends Error {
 }
 
 export interface GuardEvent<A> {
-  tool: string;
-  args: A;
-  decision: PolicyDecision;
-  receipt: ExecutionReceipt;
-  verifyMs: number;
+  readonly tool: string;
+  readonly args: A;
+  readonly decision: PolicyDecision;
+  readonly receipt: ExecutionReceipt;
+  readonly verifyMs: number;
+}
+
+/**
+ * Frozen command the money handler executes.
+ * `amount`, `currency`, and `recipient` are the values the ledger signed.
+ * `args` is a frozen snapshot of the input, not a live reference.
+ */
+export interface MoneyCommand<A> {
+  readonly tool: string;
+  readonly amount: string;
+  readonly currency: string;
+  readonly recipient: string;
+  readonly caller: CallerContext;
+  readonly args: A;
 }
 
 export interface MandateGuardOptions<A> {
@@ -68,6 +82,7 @@ export interface MoneyGuardOptions<A> {
  * The receipt is an authorization decision written before `handler` runs.
  * `ALLOW` means the signing key authorized the call. If `handler` throws, that
  * ALLOW receipt remains. The receipt does not record handler success or settlement.
+ * `onRecorded` receives frozen snapshots, not the stored ledger objects.
  */
 export function withMandateGuard<A, R>(
   tool: string,
@@ -75,9 +90,10 @@ export function withMandateGuard<A, R>(
   options: MandateGuardOptions<A>,
 ): (args: A) => Promise<R> {
   return async (args: A) => {
+    const argsSnapshot = snapshotValue(args) as A;
     const call: CallRequest = {
       tool,
-      args,
+      args: argsSnapshot,
       amount: options.amount?.(args) ?? "0.00",
       counterparty: options.counterparty?.(args) ?? "",
     };
@@ -85,7 +101,13 @@ export function withMandateGuard<A, R>(
     if (currency !== undefined) call.currency = currency;
     const now = options.now?.();
     if (now !== undefined) call.now = now;
-    return runAuthorized(tool, args, handler, options, call);
+    const authorization = await options.session.authorize(call);
+    const published = publish(tool, argsSnapshot, authorization);
+    options.onRecorded?.(published);
+    if (authorization.decision.decision === "DENY") {
+      throw new MandateDeniedError(Object.freeze({ ...authorization.decision }), published.receipt, published.verifyMs);
+    }
+    return handler(args);
   };
 }
 
@@ -97,53 +119,99 @@ export function withMandateGuard<A, R>(
  * Amounts are decimal strings checked against the currency's minor-unit scale.
  * Floats are not accepted and are not rounded.
  *
+ * On `ALLOW`, `handler` receives a frozen {@link MoneyCommand} whose amount,
+ * currency, and recipient are the values the ledger signed. It does not receive
+ * the original `args` object. `onRecorded` and ledger reads receive frozen
+ * snapshots, so an observer cannot change the command the handler runs or the
+ * stored receipt.
+ *
  * The caller is compared to `mandate.subject`, and to `audience` / `tenant`
  * when the mandate includes them. `mandate.subject` is not treated as proof of
  * who is calling.
  *
- * The receipt records the authorization decision and is written before the
- * handler runs. It does not prove the handler succeeded or that funds settled.
+ * The receipt records the completed authorization decision and is written before
+ * the handler runs. It does not prove the handler succeeded or that funds settled.
  * Expiry is evaluated at this authorization instant, not when the handler returns.
  */
 export function withMoneyGuard<A, R>(
   tool: string,
-  handler: (args: A) => Promise<R> | R,
+  handler: (command: MoneyCommand<A>) => Promise<R> | R,
   options: MoneyGuardOptions<A>,
 ): (args: A) => Promise<R> {
   return async (args: A) => {
-    const now = options.now?.();
+    const caller = freezeCaller(options.caller);
+    const amount = options.amount(args);
+    const currency = options.currency(args);
+    const recipient = options.counterparty(args);
+    const argsSnapshot = snapshotValue(args) as A;
     const call: CallRequest = {
       tool,
-      args,
-      amount: options.amount(args),
-      currency: options.currency(args),
-      counterparty: options.counterparty(args),
-      caller: options.caller,
+      args: argsSnapshot,
+      amount,
+      currency,
+      counterparty: recipient,
+      caller,
       money: true,
     };
+    const now = options.now?.();
     if (now !== undefined) call.now = now;
-    return runAuthorized(tool, args, handler, options, call);
+
+    const authorization = await options.session.authorize(call);
+    const published = publish(tool, argsSnapshot, authorization);
+    const command = Object.freeze({
+      tool,
+      amount: published.receipt.amount,
+      currency: published.receipt.currency,
+      recipient: published.receipt.counterparty,
+      caller,
+      args: argsSnapshot,
+    });
+    options.onRecorded?.(published);
+
+    if (authorization.decision.decision === "DENY") {
+      throw new MandateDeniedError(Object.freeze({ ...authorization.decision }), published.receipt, published.verifyMs);
+    }
+    return handler(command);
   };
 }
 
-async function runAuthorized<A, R>(
+function publish<A>(
   tool: string,
   args: A,
-  handler: (args: A) => Promise<R> | R,
-  options: { session: MandateSession; onRecorded?: (event: GuardEvent<A>) => void },
-  call: CallRequest,
-): Promise<R> {
-  const authorization = await options.session.authorize(call);
-  options.onRecorded?.({
+  authorization: { decision: PolicyDecision; receipt: ExecutionReceipt; verifyMs: number },
+): GuardEvent<A> {
+  return Object.freeze({
     tool,
     args,
-    decision: authorization.decision,
+    decision: Object.freeze({ ...authorization.decision }),
     receipt: authorization.receipt,
     verifyMs: authorization.verifyMs,
   });
+}
 
-  if (authorization.decision.decision === "DENY") {
-    throw new MandateDeniedError(authorization.decision, authorization.receipt, authorization.verifyMs);
+function freezeCaller(caller: CallerContext): CallerContext {
+  return Object.freeze({
+    subject: caller.subject,
+    ...(caller.audience !== undefined ? { audience: caller.audience } : {}),
+    ...(caller.tenant !== undefined ? { tenant: caller.tenant } : {}),
+  });
+}
+
+function snapshotValue(value: unknown): unknown {
+  try {
+    return deepFreeze(structuredClone(value));
+  } catch {
+    return Object.freeze(function unrepresentableArgs() {
+      return undefined;
+    });
   }
-  return handler(args);
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value === null || typeof value !== "object") return value;
+  if (Object.isFrozen(value)) return value;
+  for (const key of Reflect.ownKeys(value)) {
+    deepFreeze((value as Record<PropertyKey, unknown>)[key]);
+  }
+  return Object.freeze(value);
 }

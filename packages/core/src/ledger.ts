@@ -81,10 +81,12 @@ export interface LedgerOptions {
 }
 
 /**
- * Append-only authorization log. Every allow and every deny is signed and
- * linked to the previous receipt by SHA-256. Appends are serialized so
- * sequence numbers and spend checks stay consistent under concurrent calls
- * in this process. Spend tracked here is this instance's memory only.
+ * Append-only authorization log. Each completed, signed authorization decision
+ * is linked to the previous receipt by SHA-256. A throw from the clock, the
+ * signer, or a verifier callback is not a recorded decision. Appends are
+ * serialized so sequence numbers and spend checks stay consistent under
+ * concurrent calls in this process. Spend tracked here is this instance's
+ * memory only. `list` and `authorize` return frozen copies, not the stored objects.
  */
 export class ExecutionLedger {
   private readonly receipts: ExecutionReceipt[] = [];
@@ -100,7 +102,7 @@ export class ExecutionLedger {
   }
 
   list(): readonly ExecutionReceipt[] {
-    return this.receipts;
+    return Object.freeze(this.receipts.map((receipt) => copyReceipt(receipt)));
   }
 
   spent(mandateId: string, currency?: string): string {
@@ -127,8 +129,8 @@ export class ExecutionLedger {
   }
 
   private async authorizeUnlocked(input: LedgerAuthorizeInput): Promise<Authorization> {
-    const evaluatedAt = authorizationInstant(input.call, this.options.clock);
-    const call: CallRequest = input.call.now === evaluatedAt ? input.call : { ...input.call, now: evaluatedAt };
+    const evaluatedAt = authorizationEpoch(input.call, this.options.clock);
+    const call: CallRequest = { ...input.call, now: new Date(evaluatedAt) };
     const mandateId = input.mandate.mandate?.mandateId ?? "";
     const currency = input.mandate.mandate?.spendCap?.currency;
     const spent = this.spent(mandateId, currency);
@@ -142,7 +144,7 @@ export class ExecutionLedger {
     const digested = await digestArgsForReceipt(call.args);
     const recorded = digested.representable ? decision : malformedIfAllowed(decision);
     const receipt = await this.appendUnlocked(input, call, recorded, digested.digest, evaluatedAt);
-    return { decision: recorded, receipt, verifyMs };
+    return { decision: Object.freeze({ ...recorded }), receipt, verifyMs };
   }
 
   private async appendUnlocked(
@@ -150,7 +152,7 @@ export class ExecutionLedger {
     call: CallRequest,
     decision: PolicyDecision,
     argsDigest: string,
-    evaluatedAt: Date,
+    evaluatedAt: number,
   ): Promise<ExecutionReceipt> {
     const previous = this.receipts.at(-1);
     const mandateCurrency = input.mandate.mandate?.spendCap?.currency;
@@ -166,23 +168,43 @@ export class ExecutionLedger {
       counterparty: typeof call.counterparty === "string" ? call.counterparty.trim() : "",
       decision: decision.decision,
       reasonCode: decision.reasonCode,
-      timestamp: evaluatedAt.toISOString(),
+      timestamp: new Date(evaluatedAt).toISOString(),
     };
     const preimage = receiptPreimage(body);
     const receiptHash = await sha256Hex(preimage);
     const signature = await sign(this.keys, preimage);
-    const receipt: ExecutionReceipt = { ...body, receiptHash, signature };
-    this.receipts.push(receipt);
-    return receipt;
+    const stored = Object.freeze({ ...body, receiptHash, signature });
+    this.receipts.push(stored);
+    return copyReceipt(stored);
   }
 }
 
-function authorizationInstant(call: CallRequest, clock: (() => Date) | undefined): Date {
+function authorizationEpoch(call: CallRequest, clock: (() => Date) | undefined): number {
   const instant = call.now ?? clock?.() ?? new Date();
-  if (Number.isNaN(instant.getTime())) {
+  const epoch = instant.getTime();
+  if (Number.isNaN(epoch)) {
     throw new Error("Authorization clock did not return a valid Date.");
   }
-  return instant;
+  return epoch;
+}
+
+function copyReceipt(receipt: ExecutionReceipt): ExecutionReceipt {
+  return Object.freeze({
+    seq: receipt.seq,
+    prevHash: receipt.prevHash,
+    mandateId: receipt.mandateId,
+    agentId: receipt.agentId,
+    tool: receipt.tool,
+    argsDigest: receipt.argsDigest,
+    amount: receipt.amount,
+    currency: receipt.currency,
+    counterparty: receipt.counterparty,
+    decision: receipt.decision,
+    reasonCode: receipt.reasonCode,
+    timestamp: receipt.timestamp,
+    receiptHash: receipt.receiptHash,
+    signature: receipt.signature,
+  });
 }
 
 /**
@@ -228,8 +250,10 @@ export function receiptPreimage(body: ReceiptBody): Uint8Array {
  * the log is complete. Pass `expectedHead` from outside this array to detect
  * a truncated tail. The last hash inside the array is not that check.
  *
- * `expectedHead` is a separate completeness question. Chain integrity is
- * reported first; a broken link does not become `HEAD_MISMATCH`.
+ * `expectedHead` checks whether this array ends at a trusted head. It does
+ * not prove that no later receipt exists elsewhere, or that another chain
+ * did not diverge. Chain integrity is reported first; a broken link does
+ * not become `HEAD_MISMATCH`.
  */
 export async function verifyLedgerChain(
   receipts: readonly ExecutionReceipt[],

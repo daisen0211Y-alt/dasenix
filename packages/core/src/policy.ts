@@ -168,6 +168,7 @@ export async function verifyCall(
   call: CallRequest,
   options: VerifierOptions,
 ): Promise<PolicyDecision> {
+  const evaluatedAt = detachEpoch(call.now);
   if (!signed || typeof signed !== "object" || !isMandateShape(signed.mandate)) {
     return deny("MALFORMED", "");
   }
@@ -194,9 +195,8 @@ export async function verifyCall(
     return deny("REVOKED", mandateId, { currency: parsed.currency });
   }
 
-  const now = call.now ?? new Date();
-  if (Number.isNaN(now.getTime()) || now.getTime() >= parsed.expiresAt) {
-    return deny(Number.isNaN(now.getTime()) ? "MALFORMED" : "EXPIRED", mandateId, { currency: parsed.currency });
+  if (evaluatedAt === null || evaluatedAt >= parsed.expiresAt) {
+    return deny(evaluatedAt === null ? "MALFORMED" : "EXPIRED", mandateId, { currency: parsed.currency });
   }
 
   if (!toolInScope(signed.mandate.allowedTools, call.tool)) {
@@ -286,6 +286,12 @@ function parseCallAmount(call: CallRequest, currency: string): bigint {
     return parseAmount(call.amount, currency);
   }
   return parseAmount(amountToString(call.amount), currency);
+}
+
+/** Copy the clock to epoch milliseconds before any await. Later `Date` mutation cannot move this instant. */
+function detachEpoch(now: Date | undefined): number | null {
+  const epoch = (now ?? new Date()).getTime();
+  return Number.isNaN(epoch) ? null : epoch;
 }
 
 function callerMismatch(mandate: Mandate, call: CallRequest): boolean {

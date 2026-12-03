@@ -6,7 +6,7 @@ Signed mandates. Verifiable authorization decisions.
 
 Repository: [github.com/daisen0211Y-alt/dasenix](https://github.com/daisen0211Y-alt/dasenix)
 
-Dasenix is the agent mandate layer. It implements **DSN v0.1 — Delegated Signing Notation**: an issuer signs a mandate that says which agent may call which tools, for how much, with whom, and until when. A guard checks that mandate before a tool runs. Every allow and every deny is appended to a hash-chained **authorization receipt**. A receipt proves that the pinned signing key recorded that decision. It does not prove that the tool handler succeeded, or that a payment settled.
+Dasenix is the agent mandate layer. It implements **DSN v0.1 — Delegated Signing Notation**: an issuer signs a mandate that says which agent may call which tools, for how much, with whom, and until when. A guard checks that mandate before a tool runs. Every completed, signed authorization decision is appended to a hash-chained **authorization receipt**. A throw from signing or from a verifier callback is not a recorded decision. A receipt proves that the pinned signing key recorded that decision. It does not prove that the tool handler succeeded, or that a payment settled.
 
 The byte-level profile is [SPEC.md](SPEC.md). Fixed cross-language vectors are in [`packages/core/fixtures/dsn-v0.1-vectors.json`](packages/core/fixtures/dsn-v0.1-vectors.json).
 
@@ -19,7 +19,7 @@ flowchart LR
   guard -->|DENY decision| block[Blocked]
   guard --> ledger[Authorization receipt chain]
   ledger --> integrity[Chain integrity]
-  ledger --> completeness[expectedHead]
+  ledger --> trustedHead[Matches trusted head]
 ```
 
 ## Quickstart
@@ -41,7 +41,11 @@ const session = await MandateSession.issue({
 // The host authenticator supplies `caller`. The mandate's subject is not that proof.
 const transfer = withMoneyGuard(
   "payments.transfer",
-  async (args) => payments.transfer(args),
+  async (command) => payments.transfer({
+    amount: command.amount,
+    currency: command.currency,
+    to: command.recipient,
+  }),
   {
     session,
     caller: { subject: "agent:ap-clerk-07", audience: "api://treasury" },
@@ -52,7 +56,7 @@ const transfer = withMoneyGuard(
 );
 ```
 
-`withMoneyGuard` is the production money path. `amount`, `currency`, and the recipient are required decimal/string fields. A missing field is `MALFORMED`. It is not replaced with `0.00` or the mandate currency. Amounts are decimal strings checked against the currency's minor-unit scale (`USD` has 2, `JPY` has 0). Floats are rejected rather than rounded.
+`withMoneyGuard` is the production money path. `amount`, `currency`, and the recipient are required decimal/string fields. A missing field is `MALFORMED`. It is not replaced with `0.00` or the mandate currency. Amounts are decimal strings checked against the currency's minor-unit scale (`USD` has 2, `JPY` has 0). Floats are rejected rather than rounded. On `ALLOW`, the handler receives a frozen command with the normalized amount, currency, and recipient that were signed. It does not re-read the original args.
 
 `withMandateGuard` is the demo and non-money helper. On that path a missing amount is treated as zero. Do not use it to move money. `examples/mcp-payment-guard.ts` shows both paths and labels the demo one.
 
@@ -96,7 +100,7 @@ Checks run in that order after the signature: caller binding, revocation, expiry
 npm run dev
 ```
 
-Open [http://127.0.0.1:43123](http://127.0.0.1:43123). The Dasenix console is a demo. It issues a sample Northwind mandate in the browser and runs the same DSN v0.1 guard as the SDK. It does not authenticate a caller. The ledger page separates two checks: cryptographic integrity of the receipts on the page, and completeness against an `expectedHead` you paste from outside the export. The export's own head is labeled as such and is not treated as a completeness proof. English and Japanese, light and dark. Keys are not uploaded.
+Open [http://127.0.0.1:43123](http://127.0.0.1:43123). The Dasenix console is a demo. It issues a sample Northwind mandate in the browser and runs the same DSN v0.1 guard as the SDK. It does not authenticate a caller. The ledger page separates two checks: cryptographic integrity of the receipts on the page, and whether that export ends at a trusted `expectedHead` you paste from outside it. A match means this export ends at that head. It does not show a later receipt elsewhere, or another chain that diverged. The export's own head is labeled and is not that trusted head. English and Japanese, light and dark. Keys are not uploaded.
 
 ```bash
 npm run build -w @dasenix/console
@@ -124,10 +128,10 @@ Import this repository in Vercel, leave the root directory at the repository roo
 
 [SPEC.md](SPEC.md) is normative. In short:
 
-- Canonical JSON is RFC 8785. Object keys sort by UTF-16 code unit, including integer-looking keys. `undefined`, `bigint`, non-finite numbers, lone surrogates, and duplicate JSON keys are rejected.
+- Canonical JSON is RFC 8785. Object keys sort by UTF-16 code unit, including integer-looking keys. `undefined`, `bigint`, non-finite numbers, and lone surrogates are rejected. Duplicate keys are rejected when external JSON text is read with `parseStrictJson`. A JavaScript object cannot carry duplicate keys.
 - The signing input is UTF-8(`domain` + newline + canonical JSON). Domains are `dsn.v0.1.mandate`, `dsn.v0.1.receipt`, and `dsn.v0.1.args`. Any other version is rejected.
 - The signature and the SHA-256 digest are both over that input. Digests are lowercase hex. Keys and signatures are unpadded base64url.
-- `expiresAt` is `YYYY-MM-DDTHH:MM:SS(.sss)?Z`. Offsets and impossible dates are `MALFORMED`. Expiry is exclusive (`now >= expiresAt`) and applies to authorization time, not to handler completion. The ledger reads the clock once and stamps the receipt with that instant.
+- `expiresAt` is `YYYY-MM-DDTHH:MM:SS(.sss)?Z` with a year from 0100 through 9999. Offsets and impossible dates are `MALFORMED`. Expiry is exclusive (`now >= expiresAt`) and applies to authorization time, not to handler completion. The ledger copies the clock to epoch milliseconds once. Mutating the `Date` afterward does not move the decision or the receipt.
 
 ## Authorization receipts
 
@@ -150,7 +154,7 @@ Post-v0.1, and not in this release: persistent atomic budget reservation, distri
 - **Money.** `withMoneyGuard` requires `amount`, `currency`, and recipient. Amounts are decimal strings at the currency's scale. The demo guard's zero default is not used on that path.
 - **Kill switch and spend.** Both are single-instance memory, as described above. The ledger serializes appends so concurrent calls in that process cannot both pass the same remaining budget.
 - **Arguments.** Receipts store a SHA-256 digest of the canonical arguments, not the arguments themselves. `NaN`, `Infinity`, and other values that cannot be canonicalized are denied with `MALFORMED` and still appended to the chain.
-- **Chain.** Integrity and completeness are separate. `verifyLedgerChain(receipts, publicKey)` checks hashes, links, sequence, and signatures. Pass `expectedHead` from outside the array when a truncated tail must also be rejected. The array's own last hash does not answer that question.
+- **Chain.** Integrity and the trusted-head check are separate. `verifyLedgerChain(receipts, publicKey)` checks hashes, links, sequence, and signatures. Pass `expectedHead` to test whether this array ends at a head you trust. A match does not prove there is no later receipt elsewhere, and it does not rule out a diverging chain. The array's own last hash is not that trusted head.
 - **Timestamps.** Strict UTC, exclusive expiry, one clock read per authorization. See [SPEC.md](SPEC.md).
 - **Policy tags.** Values such as `EU_AI_ACT_ART14` are signed metadata. This verifier does not interpret them and does not claim legal compliance.
 - **What this is not.** It is not a KMS, an HSM, a hosted authority, or a settlement system. The demo generates keys in process or in the browser. Production issuers should keep seeds in a key service and distribute only the public key to verifiers.

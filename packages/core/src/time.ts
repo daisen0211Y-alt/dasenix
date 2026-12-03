@@ -10,9 +10,9 @@ export class TimeError extends Error {
  * `YYYY-MM-DDTHH:MM:SS.sssZ`.
  *
  * Offsets (`Z` is required; `+00:00` is rejected), a lowercase `t` or `z`,
- * and impossible calendar dates such as February 30 are rejected. Fractional
- * seconds, when present, are exactly three digits. Returns the exclusive
- * epoch millisecond instant the timestamp names.
+ * and impossible calendar dates such as February 30 are rejected. The year
+ * is 0100–9999. Fractional seconds, when present, are exactly three digits.
+ * Returns the exclusive epoch millisecond instant the timestamp names.
  */
 const UTC_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{3}))?Z$/u;
 
@@ -29,6 +29,10 @@ export function parseUtcTimestamp(value: string): number {
   const minute = Number(match[5]);
   const second = Number(match[6]);
   const millis = match[7] === undefined ? 0 : Number(match[7]);
+  // ECMAScript Date.UTC maps years 0000–0099 onto 1900–1999. The profile rejects that remapping.
+  if (year < 100 || year > 9999) {
+    throw new TimeError("Timestamp year must be 0100–9999.");
+  }
   if (month < 1 || month > 12 || day < 1 || hour > 23 || minute > 59 || second > 59) {
     throw new TimeError("Timestamp is not a real UTC date.");
   }

@@ -188,7 +188,7 @@ const en: Copy = {
   noMandate: "Issue a mandate before running a call.",
   ledgerTitle: "Tamper-evident ledger",
   ledgerBody:
-    "Every receipt is an authorization decision, signed and linked to the previous receipt with SHA-256. Chain integrity checks this export. Completeness needs an expected head from outside it.",
+    "Every receipt is an authorization decision, signed and linked to the previous receipt with SHA-256. Chain integrity checks this export. The trusted-head check asks whether this export ends at a head you supply. It does not show a later receipt elsewhere.",
   verifier: "Third-party verifier",
   chainIntact: "Chain intact",
   chainBroken: "Chain broken",
@@ -218,15 +218,15 @@ const en: Copy = {
   integrityTitle: "Chain integrity",
   integrityBody:
     "Recomputes each hash, prevHash link, sequence number, and Ed25519 signature for the receipts on this page. A valid result does not prove the log is complete.",
-  completenessTitle: "Completeness",
+  completenessTitle: "Matches trusted head",
   completenessBody:
-    "Compares the tail to an expectedHead you obtained independently. The head of this export is not that check. Pasting this export's own head back in does not prove the tail is complete.",
-  expectedHeadLabel: "Independent expected head",
+    "Checks whether this export ends at a head you trust. A match means the tail is that head. It does not show a later receipt that exists elsewhere, or another chain that diverged. Pasting this export's own head back in is not a trusted head.",
+  expectedHeadLabel: "Trusted head",
   expectedHeadPlaceholder: "64 lowercase hex characters from outside this export",
-  completenessUnchecked: "Not checked. No independent head was supplied.",
-  completenessMatch: "The tail matches the independent head.",
-  completenessMismatch: "The tail does not match the independent head. This export may be truncated.",
-  completenessBlocked: "Completeness is not assessed while chain integrity fails.",
+  completenessUnchecked: "Not checked. No trusted head was supplied.",
+  completenessMatch: "This export ends at the trusted head.",
+  completenessMismatch: "This export does not end at the trusted head.",
+  completenessBlocked: "The trusted-head check is not assessed while chain integrity fails.",
   exportHeadLabel: "Head of this export",
   exportHeadNote: "Last receipt hash in the data above. It is not an independent checkpoint.",
   singleInstanceNote:
@@ -341,7 +341,7 @@ const ja: Copy = {
   noMandate: "呼び出す前に、委任状を発行してください。",
   ledgerTitle: "改ざん不能な台帳",
   ledgerBody:
-    "各レシートは認可判断です。署名され、SHA-256 で直前のレシートと連結されます。チェーンの完全性はこの書き出しを検証します。欠落の有無は、外部から得た期待ヘッドで確かめます。",
+    "各レシートは認可判断です。署名され、SHA-256 で直前のレシートと連結されます。暗号的な整合性はこの書き出しを検証します。信頼ヘッドとの一致は、この書き出しがそのヘッドで終わるかを見ます。その後のレシートが別の場所にあるかは示しません。",
   verifier: "第三者検証",
   chainIntact: "チェーンは無傷",
   chainBroken: "チェーンが断裂",
@@ -371,15 +371,15 @@ const ja: Copy = {
   integrityTitle: "暗号的な整合性",
   integrityBody:
     "この画面のレシートについて、ハッシュ、prevHash、順序、Ed25519 署名を再計算します。ここが有効でも、台帳が欠けていないことの証明にはなりません。",
-  completenessTitle: "欠落の照合",
+  completenessTitle: "信頼ヘッドとの一致",
   completenessBody:
-    "末尾を、別の場所で得た expectedHead と比較します。この書き出し自身のヘッドはその照合ではありません。書き出しのヘッドを貼り戻しても、末尾が欠けていないことにはなりません。",
-  expectedHeadLabel: "独立して得た期待ヘッド",
+    "この書き出しが、信頼するヘッドで終わるかを見ます。一致は、末尾がそのヘッドであることを示します。その後に別のレシートがあるか、別のチェーンに分岐したかは示しません。この書き出し自身のヘッドを貼り戻しても、信頼ヘッドにはなりません。",
+  expectedHeadLabel: "信頼ヘッド",
   expectedHeadPlaceholder: "この書き出しの外から得た、64文字の小文字16進",
-  completenessUnchecked: "未照合です。独立したヘッドが入力されていません。",
-  completenessMatch: "末尾は、独立したヘッドと一致します。",
-  completenessMismatch: "末尾は、独立したヘッドと一致しません。この書き出しは途中で切れている可能性があります。",
-  completenessBlocked: "暗号的な整合性が失敗している間は、欠落の照合をしません。",
+  completenessUnchecked: "未照合です。信頼ヘッドが入力されていません。",
+  completenessMatch: "この書き出しは、信頼ヘッドで終わります。",
+  completenessMismatch: "この書き出しは、信頼ヘッドで終わりません。",
+  completenessBlocked: "暗号的な整合性が失敗している間は、信頼ヘッドとの照合をしません。",
   exportHeadLabel: "この書き出しのヘッド",
   exportHeadNote: "上のデータの最終レシートのハッシュです。独立したチェックポイントではありません。",
   singleInstanceNote:

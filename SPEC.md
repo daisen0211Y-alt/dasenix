@@ -13,7 +13,7 @@ Signed JSON is [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) (JCS):
 - Numbers use ECMAScript `JSON.stringify` number format, including a lowercase `e` and a `+` in a positive exponent (`1e+21`). `NaN`, `Infinity`, and `-Infinity` are rejected. `-0` serializes as `0`.
 - Strings escape `"`, `\`, and `U+0000`–`U+001F`. `/` is not escaped. Lone UTF-16 surrogates are rejected. Well-formed surrogate pairs are kept.
 - `undefined`, `bigint`, `symbol`, functions, and objects that are not plain JSON objects are rejected. `undefined` object fields are not dropped. `toJSON` is not called.
-- Duplicate keys in JSON text are rejected. A JavaScript object cannot represent them; `parseStrictJson` is the text parser that reports them.
+- Duplicate keys are rejected when external JSON text enters through `parseStrictJson`. A JavaScript object cannot carry duplicate keys, so `canonicalize` of an object does not see them.
 
 ## Domain separation
 
@@ -59,7 +59,9 @@ Unknown properties make the mandate `MALFORMED` after the signature check. The s
 
 ## Receipt
 
-A receipt records an **authorization decision**. `decision: "ALLOW"` means the ledger signing key authorized the call at `timestamp`. It does not mean the tool handler ran, succeeded, or that a payment settled. The reference guard appends the receipt before invoking the handler. If the handler throws, the `ALLOW` receipt remains.
+A receipt records a **completed, signed authorization decision**. `decision: "ALLOW"` means the ledger signing key authorized the call at `timestamp`. It does not mean the tool handler ran, succeeded, or that a payment settled. The reference guard appends the receipt before invoking the handler. If the handler throws, the `ALLOW` receipt remains. A throw while sampling the clock, running a verifier callback, or signing is not a recorded decision.
+
+`withMoneyGuard` passes the handler a frozen command. Its `amount`, `currency`, and `recipient` are the signed values. Its `args` and `caller` are frozen snapshots. Observers and ledger reads receive frozen copies, not the stored receipt.
 
 The signed document is the JCS object with exactly these fields:
 
@@ -83,7 +85,7 @@ The signed document is the JCS object with exactly these fields:
 Chain verification has two separate questions:
 
 1. **Integrity.** Recompute each hash, check `prevHash`, `seq`, and the signature. A valid result says this array is internally consistent. It does not say the array is the full log.
-2. **Completeness.** Pass `expectedHead` obtained from outside the array. `HEAD_MISMATCH` means the tail is not that head. The last hash inside the export is not an `expectedHead`.
+2. **Matches trusted head.** Pass `expectedHead` obtained from outside the array. A match means this array ends at that head. It does not prove that no later receipt exists elsewhere, and it does not rule out a chain that diverged. `HEAD_MISMATCH` means the tail is not the trusted head. The last hash inside the export is not an `expectedHead`.
 
 ## Arguments
 
@@ -98,9 +100,9 @@ YYYY-MM-DDTHH:MM:SSZ
 YYYY-MM-DDTHH:MM:SS.sssZ
 ```
 
-`T` and `Z` are uppercase. Offsets, including `+00:00`, are rejected. Fractional seconds are absent or exactly three digits. Impossible dates (`2031-02-30`, `2031-04-31`, a non-leap `02-29`) are rejected.
+`T` and `Z` are uppercase. The year is four digits from 0100 through 9999. Years 0000–0099 are rejected; ECMAScript `Date.UTC` would otherwise map them onto 1900–1999, and this profile does not accept that remapping. Offsets, including `+00:00`, are rejected. Fractional seconds are absent or exactly three digits. Impossible dates (`2031-02-30`, `2031-04-31`, a non-leap `02-29`) are rejected.
 
-Expiry is exclusive: the call is `EXPIRED` when `authorization_time >= expiresAt`. The authorization time is read once from the trusted clock (or from the injected `now`) and is the receipt `timestamp`. It is not the time the handler returns. A handler that runs past expiry does not rewrite the receipt.
+Expiry is exclusive: the call is `EXPIRED` when `authorization_time >= expiresAt`. The authorization time is copied to epoch milliseconds once, from the trusted clock or the injected `now`, before any callback await. Mutating that `Date` afterward does not move the decision or the receipt `timestamp`. The instant is authorization time, not the time the handler returns. A handler that runs past expiry does not rewrite the receipt.
 
 ## Money
 

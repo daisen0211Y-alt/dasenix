@@ -14,12 +14,6 @@
  */
 import { MandateDeniedError, MandateSession, verifyLedgerChain, withMandateGuard, withMoneyGuard } from "@dasenix/mcp";
 
-interface TransferArgs {
-  amount: string;
-  currency: string;
-  to: string;
-}
-
 const session = await MandateSession.issue({
   issuer: "Northwind Treasury",
   subject: "agent:ap-clerk-07",
@@ -47,18 +41,25 @@ const remember = (event: { decision: { reasonCode: string }; verifyMs: number })
   recorded.push({ code: event.decision.reasonCode, ms: event.verifyMs });
 };
 
+interface TransferArgs {
+  amount: string;
+  currency: string;
+  to: string;
+}
+
 const transfer = withMoneyGuard(
   "payments.transfer",
-  async (args: TransferArgs) => ({
-    transferId: `tr_${args.to.split(":").at(-1)}`,
-    amount: args.amount,
+  async (command) => ({
+    transferId: `tr_${command.recipient.split(":").at(-1)}`,
+    amount: command.amount,
+    currency: command.currency,
   }),
   {
     session,
     caller,
-    amount: (args) => args.amount,
-    currency: (args) => args.currency,
-    counterparty: (args) => args.to,
+    amount: (args: TransferArgs) => args.amount,
+    currency: (args: TransferArgs) => args.currency,
+    counterparty: (args: TransferArgs) => args.to,
     onRecorded: remember,
   },
 );
@@ -106,7 +107,7 @@ await attempt("payments.transfer    50.00 USD  after kill switch", () =>
 const intact = await verifyLedgerChain(session.receipts(), session.publicKey);
 console.log("");
 console.log(`CHAIN   ${intact.valid ? "valid" : "INVALID"}   receipts=${intact.checked}   head=${intact.head ?? "—"}`);
-console.log("HEAD    integrity of this array only. Pass expectedHead from outside the array to check completeness.");
+console.log("HEAD    integrity of this array only. Pass expectedHead to test whether it ends at a trusted head.");
 if (!intact.valid) throw new Error(`Ledger failed verification: ${intact.reason}`);
 
 const tampered = session.receipts().map((receipt, index) =>

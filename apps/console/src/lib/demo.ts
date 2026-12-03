@@ -46,7 +46,11 @@ export const SNIPPET = `import { withMoneyGuard } from "@dasenix/mcp";
 // caller is the host's authenticated identity, not mandate.subject.
 const transfer = withMoneyGuard(
   "payments.transfer",
-  async (args) => payments.transfer(args),
+  async (command) => payments.transfer({
+    amount: command.amount,
+    currency: command.currency,
+    to: command.recipient,
+  }),
   {
     session,
     caller: { subject: "agent:ap-clerk-07" },

@@ -42,7 +42,7 @@ export function LedgerPanel() {
     const payload = {
       proof: "dsn.audit.v0.1",
       exportedAt: new Date().toISOString(),
-      note: "integrity checks this file. It is not a completeness proof. expectedHead is present only when an operator supplied one from outside this file.",
+      note: "integrity checks this file. expectedHead, when present, tests whether this export ends at a trusted head. A match does not show whether a later receipt exists elsewhere.",
       publicKey,
       mandate: signed,
       revoked,
