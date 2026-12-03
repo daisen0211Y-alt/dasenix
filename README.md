@@ -175,4 +175,4 @@ npm run example
 
 ## License
 
-[MIT](https://github.com/daisen0211Y-alt/dasenix/blob/main/LICENSE)
+[Apache-2.0](https://github.com/daisen0211Y-alt/dasenix/blob/main/LICENSE)
