@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Dasenix, the DSN v0.1 agent mandate layer: delegated signing and a tamper-evident execution ledger.",
+  "description": "Dasenix, the DSN v0.1 agent mandate layer: signed mandates and verifiable authorization decisions.",
   "workspaces": [
     "packages/*",
     "apps/*"

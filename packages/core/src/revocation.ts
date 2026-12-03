@@ -1,8 +1,9 @@
 /**
- * In-memory kill switch.
+ * Single-instance in-memory kill switch.
  *
- * `restore` exists so a console can rehearse revocation. A production registry
- * should be monotonic: publish a signed revocation record and never delete it.
+ * `restore` exists so a console can rehearse revocation. This set is not shared
+ * across processes. Distributed signed revocation is a post-v0.1 item.
+ * A production registry should be monotonic: publish a signed revocation and never delete it.
  */
 export class RevocationRegistry {
   private readonly revoked = new Set<string>();

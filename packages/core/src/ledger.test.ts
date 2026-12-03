@@ -85,9 +85,12 @@ describe("hash-chained ledger", () => {
     const deleted = [original[0], original[2]].filter((receipt): receipt is ExecutionReceipt => Boolean(receipt));
     expect((await verifyLedgerChain(deleted, keys.publicKey)).reason).toBe("SEQ_MISMATCH");
 
-    const forged = original.map((receipt, index) =>
-      index === 2 ? { ...receipt, signature: `${receipt.signature.slice(0, -2)}AA` } : { ...receipt },
-    );
+    const forged = original.map((receipt, index) => {
+      if (index !== 2) return { ...receipt };
+      const current = receipt.signature[0] ?? "A";
+      const flipped = current === "A" ? "B" : "A";
+      return { ...receipt, signature: `${flipped}${receipt.signature.slice(1)}` };
+    });
     expect((await verifyLedgerChain(forged, keys.publicKey)).reason).toBe("INVALID_SIGNATURE");
 
     expect(await verifyLedgerChain(ledger.list(), keys.publicKey)).toMatchObject({ valid: true });

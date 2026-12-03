@@ -11,6 +11,10 @@ export interface MandateDraft {
   expiresAt: string;
   policyMeta: readonly string[];
   mandateId?: string;
+  /** Included in the signed document only when set. */
+  audience?: string;
+  /** Included in the signed document only when set. */
+  tenant?: string;
 }
 
 export async function issueMandate(draft: MandateDraft, keys: KeyPair): Promise<SignedMandate> {
@@ -24,6 +28,8 @@ export async function issueMandate(draft: MandateDraft, keys: KeyPair): Promise<
     expiresAt: draft.expiresAt,
     policyMeta: [...draft.policyMeta],
   };
+  if (draft.audience !== undefined) mandate.audience = draft.audience;
+  if (draft.tenant !== undefined) mandate.tenant = draft.tenant;
   const signature = await sign(keys, await mandateSigningBytes(mandate));
   return { mandate, publicKey: keys.publicKey, signature };
 }

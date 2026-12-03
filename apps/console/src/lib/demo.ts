@@ -41,14 +41,17 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: "read", tool: "crm.read_customer", amount: "0.00", counterparty: "", mode: "once" },
 ];
 
-export const SNIPPET = `import { withMandateGuard } from "@dasenix/mcp";
+export const SNIPPET = `import { withMoneyGuard } from "@dasenix/mcp";
 
-const transfer = withMandateGuard(
+// caller is the host's authenticated identity, not mandate.subject.
+const transfer = withMoneyGuard(
   "payments.transfer",
   async (args) => payments.transfer(args),
   {
     session,
+    caller: { subject: "agent:ap-clerk-07" },
     amount: (args) => args.amount,
+    currency: (args) => args.currency,
     counterparty: (args) => args.to,
   },
 );`;

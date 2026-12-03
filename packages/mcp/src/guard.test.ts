@@ -94,6 +94,40 @@ describe("withMandateGuard", () => {
     expect(await verifyLedgerChain(authority.receipts(), authority.publicKey)).toMatchObject({ valid: true });
   });
 
+  it("keeps the ALLOW authorization receipt when the tool handler throws", async () => {
+    const authority = await session();
+    const now = new Date(Date.parse(authority.mandate.mandate.expiresAt) - 1000);
+    const transfer = withMandateGuard(
+      "payments.transfer",
+      async () => {
+        throw new Error("settlement gateway down");
+      },
+      {
+        session: authority,
+        amount: (args: { amount: string; to: string }) => args.amount,
+        counterparty: (args: { amount: string; to: string }) => args.to,
+        now: () => now,
+      },
+    );
+
+    await expect(transfer({ amount: "10.00", to: "vendor:alpine-parts" })).rejects.toThrow(/settlement gateway down/);
+    const receipt = authority.receipts()[0];
+    expect(receipt).toMatchObject({
+      decision: "ALLOW",
+      reasonCode: "VALID",
+      amount: "10.00",
+      currency: "USD",
+      timestamp: now.toISOString(),
+    });
+    expect(receipt && "handlerResult" in receipt).toBe(false);
+    expect(authority.spent()).toBe("10.00");
+    expect(await verifyLedgerChain(authority.receipts(), authority.publicKey)).toMatchObject({
+      valid: true,
+      reason: "OK",
+      checked: 1,
+    });
+  });
+
   it("evaluates expiry from the caller clock without changing the signed mandate", async () => {
     const authority = await session();
     const transfer = withMandateGuard(

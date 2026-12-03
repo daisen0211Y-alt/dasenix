@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Drop-in DSN v0.1 mandate guard for MCP tool handlers.",
+  "description": "DSN v0.1 mandate guards. withMoneyGuard is the strict money path. withMandateGuard is the demo path.",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

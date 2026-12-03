@@ -2,6 +2,8 @@
 
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { CopyButton } from "@/components/copy-button";
 import { useMandate } from "@/components/console";
 import { SNIPPET, shorten } from "@/lib/demo";
@@ -14,26 +16,41 @@ export function LedgerPanel() {
     tamperOn,
     tamperIndex,
     toggleTamper,
-    verification,
+    integrity,
+    completeness,
+    expectedHead,
+    setExpectedHead,
     publicKey,
     signed,
     revoked,
     setTab,
   } = useMandate();
 
-  const brokenAt = verification && !verification.valid ? verification.brokenAt : null;
+  const brokenAt = integrity && !integrity.valid ? integrity.brokenAt : null;
+  const independentHead = expectedHead.trim();
+
+  function completenessMessage(): string {
+    if (!integrity?.valid) return copy.completenessBlocked;
+    if (!independentHead) return copy.completenessUnchecked;
+    if (completeness?.reason === "HEAD_MISMATCH") return copy.completenessMismatch;
+    if (completeness?.valid) return copy.completenessMatch;
+    return copy.completenessUnchecked;
+  }
 
   function exportProof() {
-    if (!signed || !publicKey || !verification) return;
+    if (!signed || !publicKey || !integrity) return;
     const payload = {
       proof: "dsn.audit.v0.1",
       exportedAt: new Date().toISOString(),
+      note: "integrity checks this file. It is not a completeness proof. expectedHead is present only when an operator supplied one from outside this file.",
       publicKey,
       mandate: signed,
       revoked,
       tampered: tamperOn,
       receipts: displayedReceipts,
-      verification,
+      integrity,
+      expectedHead: independentHead || null,
+      completeness,
     };
     const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -55,51 +72,84 @@ export function LedgerPanel() {
           <Button type="button" variant={tamperOn ? "outline" : "destructive"} disabled={receipts.length === 0} onClick={toggleTamper}>
             {tamperOn ? copy.restore : copy.tamper}
           </Button>
-          <Button type="button" variant="outline" disabled={!verification || !signed} onClick={exportProof}>
+          <Button type="button" variant="outline" disabled={!integrity || !signed} onClick={exportProof}>
             {copy.exportProof}
           </Button>
         </div>
       </div>
 
-      <section className={`rounded-xl border p-4 ${verification?.valid === false ? "border-deny/50 bg-deny-bg" : "bg-card"}`}>
-        <p className="text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">{copy.verifier}</p>
+      <section className={`rounded-xl border p-4 ${integrity?.valid === false ? "border-deny/50 bg-deny-bg" : "bg-card"}`}>
+        <p className="text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">{copy.integrityTitle}</p>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">{copy.integrityBody}</p>
         <p className="mt-2 font-mono text-xs text-muted-foreground">verifyLedgerChain(receipts, publicKey)</p>
-        {verification ? (
+        {integrity ? (
           <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-            <p className={`font-serif text-3xl tracking-tight ${verification.valid ? "text-allow" : "text-deny"}`}>
-              {verification.valid ? copy.chainIntact : copy.chainBroken}
+            <p className={`font-serif text-3xl tracking-tight ${integrity.valid ? "text-allow" : "text-deny"}`}>
+              {integrity.valid ? copy.chainIntact : copy.chainBroken}
             </p>
             <p className="font-mono text-xs">
-              {verification.reason}
-              {verification.brokenAt !== null ? ` · seq ${verification.brokenAt}` : ""}
-              {` · ${copy.checked} ${verification.checked}`}
+              {integrity.reason}
+              {integrity.brokenAt !== null ? ` · seq ${integrity.brokenAt}` : ""}
+              {` · ${copy.checked} ${integrity.checked}`}
             </p>
           </div>
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">{copy.loading}</p>
         )}
-        {verification && !verification.valid && verification.expectedHash && verification.storedHash ? (
+        {integrity && !integrity.valid && integrity.expectedHash && integrity.storedHash ? (
           <dl className="mt-3 grid gap-1 font-mono text-[11px] sm:grid-cols-2">
             <div>
               <dt className="text-muted-foreground">{copy.expectedHash}</dt>
-              <dd className="break-all">{verification.expectedHash}</dd>
+              <dd className="break-all">{integrity.expectedHash}</dd>
             </div>
             <div>
               <dt className="text-muted-foreground">{copy.storedHash}</dt>
-              <dd className="break-all">{verification.storedHash}</dd>
+              <dd className="break-all">{integrity.storedHash}</dd>
             </div>
           </dl>
-        ) : verification?.valid ? (
-          <p className="mt-2 font-mono text-[11px] text-muted-foreground">
-            {copy.head} {verification.head ? shorten(verification.head, 12, 8) : "—"}
-          </p>
         ) : null}
+        <p className="mt-3 font-mono text-[11px] text-muted-foreground">
+          {copy.exportHeadLabel} {integrity?.head ? shorten(integrity.head, 12, 8) : "—"}
+        </p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">{copy.exportHeadNote}</p>
         {tamperOn && tamperIndex !== null ? (
           <p className="mt-3 text-sm leading-6">{copy.tamperDetail.replace("{n}", String(tamperIndex))}</p>
         ) : receipts.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">{copy.tamperNeed}</p>
         ) : null}
       </section>
+
+      <section className="rounded-xl border bg-card p-4">
+        <p className="text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">{copy.completenessTitle}</p>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">{copy.completenessBody}</p>
+        <div className="mt-3 grid gap-1.5">
+          <Label htmlFor="expected-head">{copy.expectedHeadLabel}</Label>
+          <Input
+            id="expected-head"
+            value={expectedHead}
+            onChange={(event) => setExpectedHead(event.target.value)}
+            placeholder={copy.expectedHeadPlaceholder}
+            spellCheck={false}
+            autoComplete="off"
+            className="font-mono text-xs"
+          />
+        </div>
+        <p className="mt-3 text-sm leading-6">{completenessMessage()}</p>
+        {completeness?.reason === "HEAD_MISMATCH" ? (
+          <dl className="mt-3 grid gap-1 font-mono text-[11px] sm:grid-cols-2">
+            <div>
+              <dt className="text-muted-foreground">{copy.expectedHeadLabel}</dt>
+              <dd className="break-all">{completeness.expectedHash}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{copy.exportHeadLabel}</dt>
+              <dd className="break-all">{completeness.storedHash ?? "—"}</dd>
+            </div>
+          </dl>
+        ) : null}
+      </section>
+
+      <p className="text-xs leading-5 text-muted-foreground">{copy.singleInstanceNote}</p>
 
       {displayedReceipts.length === 0 ? (
         <div className="rounded-xl border border-dashed px-4 py-10 text-center">
