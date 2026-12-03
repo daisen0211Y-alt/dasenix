@@ -1,0 +1,26 @@
+{
+  "name": "@dasenix/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DSN v0.1 Ed25519 mandate issuer, policy verifier, and hash-chained execution ledger.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

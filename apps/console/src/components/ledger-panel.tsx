@@ -1,0 +1,188 @@
+"use client";
+
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/copy-button";
+import { useMandate } from "@/components/console";
+import { SNIPPET, shorten } from "@/lib/demo";
+
+export function LedgerPanel() {
+  const {
+    copy,
+    receipts,
+    displayedReceipts,
+    tamperOn,
+    tamperIndex,
+    toggleTamper,
+    verification,
+    publicKey,
+    signed,
+    revoked,
+    setTab,
+  } = useMandate();
+
+  const brokenAt = verification && !verification.valid ? verification.brokenAt : null;
+
+  function exportProof() {
+    if (!signed || !publicKey || !verification) return;
+    const payload = {
+      proof: "dsn.audit.v0.1",
+      exportedAt: new Date().toISOString(),
+      publicKey,
+      mandate: signed,
+      revoked,
+      tampered: tamperOn,
+      receipts: displayedReceipts,
+      verification,
+    };
+    const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = tamperOn ? "dasenix-audit-tampered.json" : "dasenix-audit-proof.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="max-w-2xl">
+          <h2 className="font-serif text-2xl tracking-tight">{copy.ledgerTitle}</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{copy.ledgerBody}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant={tamperOn ? "outline" : "destructive"} disabled={receipts.length === 0} onClick={toggleTamper}>
+            {tamperOn ? copy.restore : copy.tamper}
+          </Button>
+          <Button type="button" variant="outline" disabled={!verification || !signed} onClick={exportProof}>
+            {copy.exportProof}
+          </Button>
+        </div>
+      </div>
+
+      <section className={`rounded-xl border p-4 ${verification?.valid === false ? "border-deny/50 bg-deny-bg" : "bg-card"}`}>
+        <p className="text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">{copy.verifier}</p>
+        <p className="mt-2 font-mono text-xs text-muted-foreground">verifyLedgerChain(receipts, publicKey)</p>
+        {verification ? (
+          <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+            <p className={`font-serif text-3xl tracking-tight ${verification.valid ? "text-allow" : "text-deny"}`}>
+              {verification.valid ? copy.chainIntact : copy.chainBroken}
+            </p>
+            <p className="font-mono text-xs">
+              {verification.reason}
+              {verification.brokenAt !== null ? ` · seq ${verification.brokenAt}` : ""}
+              {` · ${copy.checked} ${verification.checked}`}
+            </p>
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">{copy.loading}</p>
+        )}
+        {verification && !verification.valid && verification.expectedHash && verification.storedHash ? (
+          <dl className="mt-3 grid gap-1 font-mono text-[11px] sm:grid-cols-2">
+            <div>
+              <dt className="text-muted-foreground">{copy.expectedHash}</dt>
+              <dd className="break-all">{verification.expectedHash}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{copy.storedHash}</dt>
+              <dd className="break-all">{verification.storedHash}</dd>
+            </div>
+          </dl>
+        ) : verification?.valid ? (
+          <p className="mt-2 font-mono text-[11px] text-muted-foreground">
+            {copy.head} {verification.head ? shorten(verification.head, 12, 8) : "—"}
+          </p>
+        ) : null}
+        {tamperOn && tamperIndex !== null ? (
+          <p className="mt-3 text-sm leading-6">{copy.tamperDetail.replace("{n}", String(tamperIndex))}</p>
+        ) : receipts.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">{copy.tamperNeed}</p>
+        ) : null}
+      </section>
+
+      {displayedReceipts.length === 0 ? (
+        <div className="rounded-xl border border-dashed px-4 py-10 text-center">
+          <p className="font-medium">{copy.emptyTitle}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{copy.emptyBody}</p>
+          <Button type="button" variant="outline" className="mt-4" onClick={() => setTab("simulator")}>
+            {copy.goSimulate}
+          </Button>
+        </div>
+      ) : (
+        <ol className="space-y-0">
+          {displayedReceipts.map((receipt, index) => {
+            const broken = brokenAt !== null && index === brokenAt;
+            const untrusted = brokenAt !== null && index > brokenAt;
+            const linkBroken = brokenAt !== null && index > 0 && index >= brokenAt;
+            const connectorBroken = brokenAt !== null && index >= brokenAt - 1;
+            return (
+              <li key={`${receipt.seq}-${receipt.receiptHash}-${index}`} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-3">
+                <div className="flex flex-col items-center">
+                  <span className={`mt-4 size-2.5 shrink-0 rounded-full ${broken ? "bg-deny" : untrusted ? "bg-deny/40" : "bg-primary"}`} />
+                  {index < displayedReceipts.length - 1 ? (
+                    <span className={`my-1 w-px flex-1 ${connectorBroken ? "bg-deny" : "bg-border"}`} />
+                  ) : null}
+                </div>
+                <article
+                  className={`mb-3 rounded-xl border p-3 ${
+                    broken ? "border-deny bg-deny-bg" : untrusted ? "border-dashed opacity-70" : "bg-card"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="font-mono text-sm">
+                      <span className="text-muted-foreground">#{receipt.seq}</span>{" "}
+                      <span className={receipt.decision === "ALLOW" ? "text-allow" : "text-deny"}>{receipt.decision}</span>{" "}
+                      {receipt.tool}
+                    </p>
+                    <p className="nums font-mono text-xs">
+                      {receipt.amount} {receipt.currency}
+                    </p>
+                  </div>
+                  <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                    {receipt.reasonCode}
+                    {receipt.counterparty ? ` · ${receipt.counterparty}` : ""}
+                    {broken ? ` · ${copy.brokenHere}` : ""}
+                    {untrusted ? ` · ${copy.untrusted}` : ""}
+                  </p>
+                  {index > 0 ? (
+                    <p className="mt-2 font-mono text-[11px] text-muted-foreground">
+                      {linkBroken || broken || untrusted ? copy.linkBroken : copy.linkIntact}
+                    </p>
+                  ) : null}
+                  <dl className="mt-2 grid gap-1 font-mono text-[11px] sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <dt className="text-muted-foreground">{copy.prev}</dt>
+                      <dd className="truncate" title={receipt.prevHash}>
+                        {shorten(receipt.prevHash, 10, 8)}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-muted-foreground">{copy.hash}</dt>
+                      <dd className="truncate" title={receipt.receiptHash}>
+                        {shorten(receipt.receiptHash, 10, 8)}
+                      </dd>
+                    </div>
+                  </dl>
+                </article>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      <p className="text-xs text-muted-foreground">{copy.digestNote}</p>
+
+      <section className="rounded-xl border bg-card p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="font-serif text-xl tracking-tight">{copy.snippetTitle}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{copy.snippetBody}</p>
+          </div>
+          <CopyButton value={SNIPPET} label={copy.copySnippet} copiedLabel={copy.copied} />
+        </div>
+        <Textarea readOnly value={SNIPPET} className="mt-3 min-h-40 font-mono text-xs leading-relaxed" aria-label={copy.snippetTitle} />
+      </section>
+    </div>
+  );
+}

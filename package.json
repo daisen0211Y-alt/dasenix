@@ -1,0 +1,34 @@
+{
+  "name": "dasenix",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dasenix, the DSN v0.1 agent mandate layer: delegated signing and a tamper-evident execution ledger.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @dasenix/core && npm run build -w @dasenix/mcp && npm run build -w @dasenix/console",
+    "typecheck": "npm run typecheck -w @dasenix/core && npm run build -w @dasenix/core && npm run typecheck -w @dasenix/mcp && npm run build -w @dasenix/mcp && tsc -p examples && npm run typecheck -w @dasenix/console",
+    "test": "vitest run",
+    "example": "npm run build -w @dasenix/core && npm run build -w @dasenix/mcp && tsx examples/mcp-payment-guard.ts",
+    "dev": "npm run build -w @dasenix/core && npm run dev -w @dasenix/console",
+    "lint": "npm run lint -w @dasenix/console"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "tsx": "^4.20.3",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daisen0211Y-alt/dasenix.git"
+  },
+  "homepage": "https://github.com/daisen0211Y-alt/dasenix"
+}

@@ -1,0 +1,29 @@
+{
+  "name": "@dasenix/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Drop-in DSN v0.1 mandate guard for MCP tool handlers.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dasenix/core": "0.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}
