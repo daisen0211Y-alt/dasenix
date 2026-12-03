@@ -1,5 +1,7 @@
 # Dasenix
 
+[![CI](https://github.com/daisen0211Y-alt/dasenix/actions/workflows/ci.yml/badge.svg)](https://github.com/daisen0211Y-alt/dasenix/actions/workflows/ci.yml)
+
 Authority, signed. Actions, proven.
 
 Repository: [github.com/daisen0211Y-alt/dasenix](https://github.com/daisen0211Y-alt/dasenix)
@@ -89,26 +91,46 @@ npm run build -w @dasenix/console
 
 The static site is written to `apps/console/out`.
 
+## Deploy
+
+`@dasenix/console` is a static export (`output: "export"`). The production build does not need a server, environment variables, or a key service. Keys stay in the browser.
+
+[`vercel.json`](vercel.json) at the repository root is the one-step Vercel configuration:
+
+| Setting | Value |
+| --- | --- |
+| Root directory | repository root |
+| Install | `npm ci` |
+| Build | `npm run build` |
+| Output | `apps/console/out` |
+| Node.js | 22 |
+
+Import this repository in Vercel, leave the root directory at the repository root, and attach `dasenix.dev`. Cloudflare Pages uses the same install command, build command, and output directory.
+
 ## Security model
 
 - **Signatures.** DSN v0.1 mandates and receipts are signed with Ed25519 over a domain-separated canonical JSON document (`dsn.v0.1.mandate` and `dsn.v0.1.receipt`). Argument digests use `dsn.v0.1.args`. Key order does not change the signature. WebCrypto is used in Node.js 20+ and in modern browsers.
 - **Pinned issuer key.** `verifyCall` takes the issuer public key as an argument. A mandate re-signed by any other key is `INVALID_SIGNATURE`, even if the embedded key matches the attacker's signature.
 - **Kill switch.** Revocation is an input to the verifier. The console registry can be restored so a demo can continue. A production log should be monotonic and signed. Do not treat an in-memory set as a durable control.
 - **Spend.** Cumulative spend is the sum of `ALLOW` receipts for that mandate and currency. The ledger serializes appends so concurrent calls cannot both pass the same remaining budget.
-- **Arguments.** Receipts store a SHA-256 digest of the canonical arguments, not the arguments themselves.
+- **Arguments.** Receipts store a SHA-256 digest of the canonical arguments, not the arguments themselves. `NaN`, `Infinity`, and other values that cannot be canonicalized are denied with `MALFORMED` and still appended to the chain.
 - **Chain.** `verifyLedgerChain` recomputes each receipt hash, checks `prevHash` against the previous receipt (the first `prevHash` is 64 zero bytes), checks the sequence, and verifies the receipt signature. Mutation, reordering, deletion, or a forged signature fails the chain. Pass `expectedHead` when a truncated tail must also be rejected.
 - **Policy tags.** Values such as `EU_AI_ACT_ART14` are signed metadata. This verifier does not interpret them and does not claim legal compliance.
 - **What this is not.** It is not a KMS, an HSM, or a hosted authority. The demo generates keys in process or in the browser. Production issuers should keep seeds in a key service and distribute only the public key to verifiers.
 
 ## Development
 
-Requires Node.js 20 or newer.
+Requires Node.js 20 or newer. CI runs `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` on Node.js 20 and Node.js 22 for every push to `main` and every pull request.
 
 ```bash
 npm test
 npm run typecheck
+npm run lint
+npm run build
 npm run example
 ```
+
+`npm test` includes the DSN v0.1 conformance suite: canonical JSON, domain separation between `dsn.v0.1.mandate` and `dsn.v0.1.receipt`, spend-cap boundaries, malformed amounts, expiry, the kill switch, and hash-chain failure codes. Vulnerability reports go to [hello@dasenix.dev](mailto:hello@dasenix.dev). See [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

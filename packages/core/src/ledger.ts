@@ -1,4 +1,4 @@
-import { canonicalize } from "./canonical.js";
+import { CanonicalError, canonicalize } from "./canonical.js";
 import { domainBytes, RECEIPT_DOMAIN, sha256Hex, sign, verify, type KeyPair } from "./crypto.js";
 import { amountToString, formatMinor, parseMinor } from "./money.js";
 import {
@@ -111,11 +111,17 @@ export class ExecutionLedger {
       getSpent: () => spent,
     });
     const verifyMs = performance.now() - started;
-    const receipt = await this.appendUnlocked(input, decision);
-    return { decision, receipt, verifyMs };
+    const digested = await digestArgsForReceipt(input.call.args);
+    const recorded = digested.representable ? decision : malformedIfAllowed(decision);
+    const receipt = await this.appendUnlocked(input, recorded, digested.digest);
+    return { decision: recorded, receipt, verifyMs };
   }
 
-  private async appendUnlocked(input: LedgerAuthorizeInput, decision: PolicyDecision): Promise<ExecutionReceipt> {
+  private async appendUnlocked(
+    input: LedgerAuthorizeInput,
+    decision: PolicyDecision,
+    argsDigest: string,
+  ): Promise<ExecutionReceipt> {
     const previous = this.receipts.at(-1);
     const amount = safeAmount(input.call.amount);
     const body: ReceiptBody = {
@@ -124,7 +130,7 @@ export class ExecutionLedger {
       mandateId: decision.mandateId || input.mandate.mandate?.mandateId || "unknown",
       agentId: input.mandate.mandate?.subject || "unknown",
       tool: input.call.tool || "unknown",
-      argsDigest: await digestArgs(input.call.args),
+      argsDigest,
       amount,
       currency: input.call.currency?.trim() || input.mandate.mandate?.spendCap?.currency || "UNK",
       counterparty: input.call.counterparty?.trim() ?? "",
@@ -143,6 +149,31 @@ export class ExecutionLedger {
 
 export async function digestArgs(args: unknown): Promise<string> {
   return sha256Hex(domainBytes("dsn.v0.1.args", canonicalize(args ?? null)));
+}
+
+/** Stable digest used when arguments cannot be canonicalized. Distinct from `dsn.v0.1.args`. */
+async function unrepresentableArgsDigest(): Promise<string> {
+  return sha256Hex(domainBytes("dsn.v0.1.args.unrepresentable", "null"));
+}
+
+async function digestArgsForReceipt(args: unknown): Promise<{ digest: string; representable: boolean }> {
+  try {
+    return { digest: await digestArgs(args), representable: true };
+  } catch (error) {
+    if (!(error instanceof CanonicalError)) throw error;
+    return { digest: await unrepresentableArgsDigest(), representable: false };
+  }
+}
+
+function malformedIfAllowed(decision: PolicyDecision): PolicyDecision {
+  if (decision.decision === "DENY") return decision;
+  return {
+    decision: "DENY",
+    reasonCode: "MALFORMED",
+    mandateId: decision.mandateId,
+    remaining: null,
+    currency: decision.currency,
+  };
 }
 
 export function receiptPreimage(body: ReceiptBody): Uint8Array {
