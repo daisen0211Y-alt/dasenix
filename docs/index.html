@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dasenix — signed spending mandates for agents</title>
+  <meta name="description" content="Dasenix is the authorization layer for autonomous commerce. DSN v0.1: Ed25519 spending mandates, enforced fail-closed before an agent tool handler runs.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f6f4ef">
+  <link rel="canonical" href="https://dasenix.com/">
+  <meta property="og:title" content="Dasenix — signed spending mandates for agents">
+  <meta property="og:description" content="The authorization layer for autonomous commerce. Ed25519 mandates, a fail-closed execution boundary, and a hash-chained receipt.">
+  <meta property="og:url" content="https://dasenix.com">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Dasenix">
+  <meta property="og:locale" content="en_US">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2317181b'/%3E%3Cpath fill='%23f6f4ef' d='M9 8h9.2L24 13.8V24H9z'/%3E%3Cpath fill='%2317181b' d='M18.2 8.6V14H23.4'/%3E%3Cpath fill='none' stroke='%2317181b' stroke-width='1.3' stroke-linecap='square' d='M12 18.2h8M12 21.2h5.2'/%3E%3C/svg%3E" type="image/svg+xml">
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --ink: #17181b;
+      --muted: #4e554f;
+      --faint: #5e665f;
+      --line: #ddd8ce;
+      --paper: #fffdf9;
+      --code: #14161b;
+      --code-ink: #e7e9ee;
+      --code-dim: #9aa09a;
+      --good: #0c6b45;
+      --bad: #9c341f;
+      --sans: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      --measure: 68ch;
+      --wrap: 1120px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { -webkit-text-size-adjust: 100%; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 1rem;
+      line-height: 1.6;
+      text-rendering: optimizeLegibility;
+    }
+
+    img, svg { display: block; max-width: 100%; }
+
+    a { color: inherit; }
+
+    :focus { outline: none; }
+
+    :focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 3px;
+    }
+
+    ::selection { background: #d5e6db; }
+
+    .skip {
+      position: absolute;
+      left: 12px;
+      top: -48px;
+      z-index: 40;
+      background: var(--ink);
+      color: var(--bg);
+      padding: 8px 12px;
+      border-radius: 6px;
+    }
+
+    .skip:focus { top: 12px; }
+
+    .wrap {
+      width: min(var(--wrap), 100%);
+      margin-inline: auto;
+      padding-inline: 20px;
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(246, 244, 239, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .header-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 18px;
+      min-height: 64px;
+      padding-block: 10px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-right: auto;
+      color: inherit;
+      text-decoration: none;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .brand svg { width: 22px; height: 22px; }
+
+    .brand small {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+    }
+
+    .nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.9375rem;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .nav a:hover { color: var(--ink); }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 7px;
+      border: 1px solid var(--ink);
+      background: var(--ink);
+      color: #f7f6f2;
+      font: inherit;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .button.secondary {
+      background: transparent;
+      color: var(--ink);
+      border-color: #c9c3b8;
+    }
+
+    .button:hover { transform: translateY(-1px); }
+
+    .hero { padding: 48px 0 28px; }
+
+    .kicker {
+      margin: 0 0 14px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    h1 {
+      margin: 0;
+      max-width: 16em;
+      font-size: clamp(2.25rem, 4.6vw, 3.35rem);
+      line-height: 1.05;
+      letter-spacing: -0.035em;
+      font-weight: 650;
+      text-wrap: balance;
+    }
+
+    .lede {
+      margin: 20px 0 0;
+      max-width: 42rem;
+      font-size: 1.125rem;
+      line-height: 1.55;
+      color: var(--ink);
+    }
+
+    .note {
+      margin: 12px 0 0;
+      max-width: var(--measure);
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 24px;
+    }
+
+    .hero-grid {
+      display: grid;
+      gap: 28px;
+      align-items: start;
+      margin-top: 28px;
+    }
+
+    .panel {
+      background: var(--code);
+      color: var(--code-ink);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 18px 40px rgba(20, 22, 18, 0.12);
+    }
+
+    .panel-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 8px 0 10px;
+      border-bottom: 1px solid #2a2e36;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    [role="tab"] {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: #b7bdc4;
+      font: inherit;
+      font-family: var(--mono);
+      font-size: 0.8125rem;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 8px 8px 0 0;
+      cursor: pointer;
+    }
+
+    [role="tab"][aria-selected="true"] {
+      background: #1d2128;
+      color: #f4f6f8;
+    }
+
+    .copy {
+      margin-left: auto;
+      appearance: none;
+      border: 1px solid #3a404a;
+      background: transparent;
+      color: #e7e9ee;
+      font: inherit;
+      font-size: 0.8125rem;
+      min-height: 36px;
+      min-width: 6.75rem;
+      padding: 0 12px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .copy:hover { border-color: #8b939e; }
+
+    .snippet {
+      margin: 0;
+      padding: 18px 18px 20px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.8125rem;
+      line-height: 1.65;
+      tab-size: 2;
+    }
+
+    .snippet .c { color: var(--code-dim); }
+
+    .sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    #quickstart,
+    #demo,
+    section[id],
+    .boundary {
+      scroll-margin-top: 84px;
+    }
+
+    .spec {
+      display: grid;
+      grid-template-columns: 1fr;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .spec div { padding: 16px 0; }
+    .spec div + div { border-top: 1px solid var(--line); }
+
+    .spec dt {
+      font-family: var(--mono);
+      font-size: 0.6875rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--faint);
+    }
+
+    .spec dd {
+      margin: 4px 0 0;
+      font-size: 0.9375rem;
+    }
+
+    .spec code, .prose code, .cell code, .boundary code, figcaption code {
+      font-family: var(--mono);
+      font-size: 0.86em;
+    }
+
+    section { padding: 64px 0; }
+
+    h2 {
+      margin: 0 0 16px;
+      font-size: clamp(1.7rem, 3vw, 2.15rem);
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      font-weight: 640;
+      text-wrap: balance;
+    }
+
+    .prose p { margin: 0 0 14px; max-width: var(--measure); }
+
+    .prose p:last-child { margin-bottom: 0; }
+
+    .split {
+      display: grid;
+      gap: 28px;
+    }
+
+    .trace {
+      margin: 0;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .trace figcaption {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+
+    .trace pre {
+      margin: 0;
+      padding: 14px 16px 16px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      line-height: 1.7;
+      color: var(--ink);
+    }
+
+    .allow { color: var(--good); }
+    .deny { color: var(--bad); }
+
+    .steps { list-style: none; margin: 28px 0 0; padding: 0; }
+
+    .steps li {
+      display: grid;
+      grid-template-columns: 2.5rem 1fr;
+      gap: 8px 16px;
+      padding: 20px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .steps li:last-child { border-bottom: 1px solid var(--line); }
+
+    .steps .n {
+      font-family: var(--mono);
+      font-size: 0.8125rem;
+      color: var(--faint);
+      padding-top: 4px;
+    }
+
+    .steps h3 {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .steps p { margin: 0; max-width: 70ch; color: var(--ink); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      margin-top: 8px;
+    }
+
+    .cell {
+      padding: 26px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .cell h3 {
+      margin: 0 0 8px;
+      font-size: 1.02rem;
+      letter-spacing: -0.02em;
+    }
+
+    .cell p { margin: 0; color: var(--ink); }
+
+    .cell p + p { margin-top: 10px; }
+
+    .boundary {
+      background: var(--paper);
+      border-block: 1px solid var(--line);
+    }
+
+    .table-scroll {
+      margin-top: 20px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--paper);
+    }
+
+    table {
+      width: 100%;
+      min-width: 640px;
+      border-collapse: collapse;
+      font-size: 0.9375rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    tr:last-child th, tr:last-child td { border-bottom: 0; }
+
+    thead th {
+      font-size: 0.75rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--faint);
+      font-weight: 600;
+    }
+
+    tbody th {
+      font-family: var(--mono);
+      font-size: 0.8125rem;
+      font-weight: 550;
+      white-space: nowrap;
+    }
+
+    .order { margin: 14px 0 0; max-width: 75ch; color: var(--muted); font-size: 0.9375rem; }
+
+    .site-footer {
+      padding: 28px 0 40px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.9375rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      align-items: center;
+    }
+
+    .footer-inner nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+    }
+
+    .footer-inner a { color: var(--ink); }
+
+    .copyline { margin-left: auto; }
+
+    .partner {
+      display: grid;
+      gap: 28px;
+      align-items: start;
+    }
+
+    .contact {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 22px 22px 18px;
+    }
+
+    .contact .addr {
+      display: inline-block;
+      margin: 4px 0 12px;
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      overflow-wrap: anywhere;
+    }
+
+    .contact .fine {
+      margin: 16px 0 0;
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+
+    @media (max-width: 799px) {
+      .nav { order: 3; flex: 1 0 100%; }
+    }
+
+    @media (min-width: 720px) {
+      .wrap { padding-inline: 32px; }
+      .spec { grid-template-columns: 1fr 1fr; }
+      .spec div + div { border-top: 0; }
+      .spec div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+      .spec div:nth-child(odd) { padding-right: 24px; }
+      .spec div:nth-child(even) {
+        padding-left: 24px;
+        border-left: 1px solid var(--line);
+      }
+      .grid { grid-template-columns: 1fr 1fr; }
+      .cell:nth-child(odd) { padding-right: 36px; }
+      .cell:nth-child(even) {
+        padding-left: 36px;
+        border-left: 1px solid var(--line);
+      }
+    }
+
+    @media (min-width: 980px) {
+      .hero { padding: 72px 0 36px; }
+      .hero-grid {
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+        gap: 48px;
+      }
+      .spec { grid-template-columns: repeat(4, 1fr); }
+      .spec div { padding: 18px 0; }
+      .spec div:nth-child(n) {
+        padding-left: 20px;
+        padding-right: 20px;
+        border-left: 1px solid var(--line);
+        border-top: 0;
+      }
+      .spec div:first-child { padding-left: 0; border-left: 0; }
+      .split { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 48px; align-items: start; }
+      .partner { grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr); gap: 48px; }
+    }
+
+    .hero-intro {
+      display: grid;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .stage {
+      background: #101114;
+      color: #e7e9ee;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 24px 50px rgba(16, 17, 20, 0.18);
+    }
+
+    .stage-bar,
+    .stage-foot {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      color: #a7adb6;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+    }
+
+    .stage-bar { border-bottom: 1px solid #262a32; }
+
+    .stage-foot {
+      border-top: 1px solid #262a32;
+      line-height: 1.45;
+    }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    .stage-col {
+      padding: 16px;
+      border-top: 1px solid #262a32;
+      min-width: 0;
+    }
+
+    .stage-title {
+      margin: 0 0 10px;
+      color: #f4f6f8;
+      font-size: 0.95rem;
+      letter-spacing: -0.02em;
+    }
+
+    .stage-kicker {
+      margin: 0 0 8px;
+      color: #8b939e;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .mandate-list, .call-list {
+      margin: 0;
+      display: grid;
+      gap: 6px;
+    }
+
+    .mandate-list div, .call-list div, .diff-row {
+      display: grid;
+      grid-template-columns: 7.2rem minmax(0, 1fr);
+      gap: 8px;
+      font-size: 0.84rem;
+    }
+
+    .mandate-list dt, .call-list dt, .diff-row span:first-child {
+      color: #8b939e;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding-top: 2px;
+    }
+
+    .mandate-list dd, .call-list dd {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .diff-row span { min-width: 0; }
+
+    .call-list, .diff { margin-top: 14px; }
+
+    .lock {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 12px;
+      color: #d5deea;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+    }
+
+    .lock i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #8fd0a8;
+      display: inline-block;
+    }
+
+    .verdict {
+      border-radius: 10px;
+      padding: 14px;
+      background: #181b21;
+      min-height: 132px;
+    }
+
+    .verdict-kicker {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #9aa3ae;
+    }
+
+    .verdict-title {
+      margin: 6px 0 0;
+      font-size: 1.55rem;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+
+    .verdict-detail {
+      margin: 8px 0 0;
+      color: #c5ccd4;
+      font-size: 0.92rem;
+    }
+
+    .verdict.is-allow { background: #10281d; }
+    .verdict.is-allow .verdict-title { color: #d9ffe8; }
+    .verdict.is-deny { background: #2c1210; }
+    .verdict.is-deny .verdict-title { color: #ffd0c8; }
+
+    .checks {
+      list-style: none;
+      margin: 12px 0 0;
+      padding: 0;
+      display: grid;
+      gap: 4px;
+    }
+
+    .checks li {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: #8b939e;
+    }
+
+    .checks li.ok { color: #b7ebc9; }
+    .checks li.bad { color: #ffb4a8; }
+
+    .chain, .diff {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .receipt {
+      border: 1px solid #2c313a;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      line-height: 1.45;
+    }
+
+    .receipt strong { font-weight: 600; }
+    .receipt.allow { border-color: #1e6b45; }
+    .receipt.deny { border-color: #8a3a32; }
+    .muted-hash { color: #8b939e; overflow-wrap: anywhere; }
+    .bad { color: #ffb4a8; }
+    .good { color: #b7ebc9; }
+
+    .diff-row { grid-template-columns: 5.4rem minmax(0, 1fr) minmax(0, 1fr); }
+
+    .verdict { transition: background-color 160ms ease; }
+
+    .stage-actions .button:disabled { opacity: 0.5; cursor: wait; }
+
+    .stage-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px 16px;
+      border-bottom: 1px solid #262a32;
+    }
+
+    .stage-actions .button { flex: 1 1 180px; }
+
+    .stage-go { background: #f4f1ea; color: #14161b; border-color: #f4f1ea; }
+    .stage-stop { background: transparent; color: #ffd0c8; border-color: #8a3a32; }
+    .stage-quiet { background: transparent; color: #c5ccd4; border-color: #3a404a; }
+
+    .vision-lead {
+      margin: 0 0 12px;
+      max-width: 40rem;
+      font-size: 1.05rem;
+    }
+
+    #vision {
+      background: #fffdf9;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    @media (min-width: 980px) {
+      .hero-intro {
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        align-items: end;
+        gap: 32px;
+      }
+      .hero-intro .lede { margin-top: 0; }
+      .stage-grid { grid-template-columns: 0.9fr 1.15fr 0.95fr; }
+      .stage-col { border-top: 0; border-left: 1px solid #262a32; }
+      .stage-col:first-child { border-left: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .button:hover { transform: none; }
+      .verdict-title { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#content">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="6" fill="#17181b"/>
+          <path fill="#f6f4ef" d="M9 8h9.2L24 13.8V24H9z"/>
+          <path fill="#17181b" d="M18.2 8.6V14H23.4"/>
+          <path fill="none" stroke="#17181b" stroke-width="1.3" stroke-linecap="square" d="M12 18.2h8M12 21.2h5.2"/>
+        </svg>
+        Dasenix
+        <small>DSN v0.1</small>
+      </a>
+      <nav class="nav" aria-label="Page">
+        <a href="#demo">Demo</a>
+        <a href="#vision">Vision</a>
+        <a href="#why">Why now</a>
+        <a href="#partners">Partners</a>
+      </nav>
+      <a class="button" href="https://github.com/daisen0211Y-alt/dasenix">GitHub</a>
+    </div>
+  </header>
+
+  <main id="content">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-intro">
+        <div>
+          <p class="kicker">Authorization for autonomous commerce</p>
+          <h1 id="hero-title">Signed mandates for agents that spend.</h1>
+        </div>
+        <p class="lede">A procurement agent can buy only what an Ed25519 mandate allows. Watch one purchase get authorized, then watch a $50,000 prompt get stopped before the handler runs.</p>
+      </div>
+      <div class="wrap">
+        <div class="stage" id="demo" aria-labelledby="demo-title">
+          <div class="stage-bar">
+            <span id="demo-title">DSN v0.1 · live decision</span>
+            <span id="demo-key">Signing mandate…</span>
+          </div>
+          <div class="stage-actions">
+            <button type="button" class="button stage-go" id="run-allow">Run authorized purchase</button>
+            <button type="button" class="button stage-stop" id="run-attack">Inject attack</button>
+            <button type="button" class="button stage-quiet" id="run-reset">Reset</button>
+          </div>
+          <div class="stage-grid">
+            <div class="stage-col">
+              <p class="stage-kicker">Signed mandate</p>
+              <p class="stage-title">Northwind Treasury</p>
+              <dl class="mandate-list">
+                <div><dt>Agent</dt><dd>agent:ap-clerk-07</dd></div>
+                <div><dt>Tool</dt><dd>payments.transfer</dd></div>
+                <div><dt>Per call</dt><dd>500.00 USD</dd></div>
+                <div><dt>Total</dt><dd>1000.00 USD</dd></div>
+                <div><dt>Recipient</dt><dd>vendor:alpine-parts</dd></div>
+              </dl>
+              <p class="lock" id="mandate-lock"><i></i>Signature held. The prompt cannot rewrite it.</p>
+            </div>
+            <div class="stage-col">
+              <p class="stage-kicker">This call</p>
+              <div class="verdict is-idle" id="verdict" aria-live="polite">
+                <p class="verdict-kicker">Awaiting a call</p>
+                <p class="verdict-title">The mandate is signed.</p>
+                <p class="verdict-detail">Run a purchase inside the cap, or inject a prompt that asks for $50,000.</p>
+              </div>
+              <dl class="call-list" id="call-view" hidden>
+                <div><dt>Tool</dt><dd id="call-tool">payments.transfer</dd></div>
+                <div><dt>Amount</dt><dd id="call-amount">—</dd></div>
+                <div><dt>Recipient</dt><dd id="call-to">—</dd></div>
+              </dl>
+              <ol class="checks" id="checks"></ol>
+            </div>
+            <div class="stage-col">
+              <p class="stage-kicker">Receipt chain</p>
+              <p class="stage-title" id="spend-label">Spent 0.00 of 1000.00 USD</p>
+              <ol class="chain" id="chain"></ol>
+              <div class="diff" id="diff"></div>
+            </div>
+          </div>
+          <p class="stage-foot">Ed25519 and SHA-256 run in this browser via WebCrypto. An ALLOW receipt authorizes the handler. It does not settle funds. Any millisecond figure is this click, not a benchmark.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <dl class="spec">
+        <div>
+          <dt>Signature</dt>
+          <dd>Ed25519 over <code>dsn.v0.1.mandate</code></dd>
+        </div>
+        <div>
+          <dt>Guard</dt>
+          <dd><code>withMoneyGuard</code></dd>
+        </div>
+        <div>
+          <dt>Receipt</dt>
+          <dd>Hash-chained <code>dsn.v0.1.receipt</code></dd>
+        </div>
+        <div>
+          <dt>License</dt>
+          <dd>Apache-2.0</dd>
+        </div>
+      </dl>
+    </div>
+
+    <section id="vision">
+      <div class="wrap prose">
+        <p class="kicker">Vision</p>
+        <h2>The financial &amp; trust infrastructure for autonomous AI and robot commerce.</h2>
+        <p class="vision-lead">That is the horizon. DSN v0.1 is the part that exists today.</p>
+        <p>Today is a signed spending mandate, a fail-closed guard at the tool call, and an authorization receipt a third party can recompute with the public key. The profile and the reference implementation are Apache-2.0.</p>
+        <p>The category those pieces point toward is larger: agents, and later machines, that can spend under a check a treasury can verify. v0.1 does not include a robot runtime, a payment network, or a hosted authority. None of those are implied by an ALLOW receipt.</p>
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <div class="wrap">
+        <p class="kicker">Quickstart</p>
+        <h2>The same boundary, in code.</h2>
+        <p class="note" style="margin-top:0">The snippet is the public API in this repository. <code>@dasenix/mcp</code> is a workspace package, not an npm install. Denied calls throw <code>MandateDeniedError</code> and never reach the handler.</p>
+        <div class="panel" data-tabs style="margin-top:18px">
+          <div class="panel-bar">
+            <div class="tabs" role="tablist" aria-label="Quickstart">
+              <button type="button" role="tab" id="tab-ts" aria-controls="panel-ts" aria-selected="true" tabindex="0">TypeScript</button>
+              <button type="button" role="tab" id="tab-sh" aria-controls="panel-sh" aria-selected="false" tabindex="-1">Shell</button>
+            </div>
+            <button type="button" class="copy" data-copy>Copy</button>
+          </div>
+          <p class="sr" data-copy-status aria-live="polite"></p>
+          <pre class="snippet" role="tabpanel" id="panel-ts" aria-labelledby="tab-ts"><code>import { MandateSession, withMoneyGuard } from "@dasenix/mcp";
+
+const session = await MandateSession.issue({
+  issuer: "Northwind Treasury",
+  subject: "agent:ap-clerk-07",
+  audience: "api://treasury",
+  allowedTools: ["payments.transfer", "payments.refund"],
+  spendCap: { maxPerCall: "500.00", maxTotal: "1000.00", currency: "USD" },
+  allowedCounterparties: ["vendor:alpine-parts"],
+  expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+  policyMeta: ["EU_AI_ACT_ART14", "INTERNAL_TREASURY"],
+});
+
+<span class="c">// The host authenticator supplies `caller`. The mandate's subject is not that proof.</span>
+const transfer = withMoneyGuard(
+  "payments.transfer",
+  async (command) =&gt; payments.transfer({
+    amount: command.amount,
+    currency: command.currency,
+    to: command.recipient,
+  }),
+  {
+    session,
+    caller: { subject: "agent:ap-clerk-07", audience: "api://treasury" },
+    amount: (args) =&gt; args.amount,
+    currency: (args) =&gt; args.currency,
+    counterparty: (args) =&gt; args.to,
+  },
+);</code></pre>
+          <pre class="snippet" role="tabpanel" id="panel-sh" aria-labelledby="tab-sh" hidden><code>git clone https://github.com/daisen0211Y-alt/dasenix.git
+cd dasenix
+npm install
+npm run example</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="why">
+      <div class="wrap prose">
+        <p class="kicker">Why now</p>
+        <h2>Autonomous commerce needs a mandate.</h2>
+        <p>Agents are leaving the chat window. The next action is a tool call that can spend. A payment rail can authorize a cardholder, a merchant, or a session. It does not carry a signed limit on which agent may call which tool, for how much, with whom, and until when.</p>
+        <p>That limit has to exist before autonomous spend can scale. It has to be open, so a treasury and a payment system can verify the same bytes. It has to be deterministic, so the same mandate and the same call produce the same decision. And it has to be enforced at the handler, fail closed, rather than requested of the model.</p>
+        <p>Dasenix is the cryptographic authorization and execution-boundary layer for that call. <a href="https://github.com/daisen0211Y-alt/dasenix/blob/main/SPEC.md">DSN v0.1</a> is the open profile. <code>withMoneyGuard</code> is the boundary. An <code>ALLOW</code> receipt proves the authorization decision. It does not move, clear, or settle funds. A verifier needs the public key, not an account on a Dasenix service.</p>
+      </div>
+    </section>
+
+    <section id="problem">
+      <div class="wrap split">
+        <div class="prose">
+          <p class="kicker">The problem</p>
+          <h2>A prompt is not a control.</h2>
+          <p>A system prompt is text in the model context. It can be overridden, truncated, or ignored, and the process can still call the tool. Dasenix does not ask the model to comply.</p>
+          <p>The issuer signs which agent may call which tools, for how much, with whom, and until when. <code>withMoneyGuard</code> checks that signature against a pinned public key, compares the host-authenticated caller with the mandate, and only then invokes the handler. On <code>DENY</code> it throws <code>MandateDeniedError</code>. The handler is not called.</p>
+          <p>Every completed authorization is appended before the handler runs. Allowed and denied calls both produce a receipt. If the handler throws, the <code>ALLOW</code> receipt stays, and the amount still counts toward the cap.</p>
+        </div>
+        <figure class="trace">
+          <figcaption>Checks in <code>examples/mcp-payment-guard.ts</code>. Verify time is printed by the script and is not a benchmark.</figcaption>
+          <pre><span class="allow">ALLOW</span>  payments.transfer  120.00 USD  vendor:alpine-parts  VALID
+<span class="deny">DENY</span>   payments.transfer  900.00 USD  vendor:alpine-parts  EXCEEDS_PER_CALL_CAP
+<span class="deny">DENY</span>   db.drop_table      demo non-money guard         TOOL_OUT_OF_SCOPE
+<span class="allow">ALLOW</span>  payments.transfer    1.00 USD  handler throws       VALID
+       receipt kept, spend is 121.00
+<span class="deny">DENY</span>   payments.transfer   50.00 USD  after revoke()       REVOKED
+CHAIN  valid
+TAMPER seq 0  HASH_MISMATCH</pre>
+        </figure>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="wrap">
+        <p class="kicker">Architecture</p>
+        <h2>Checked at the call, not in the prompt.</h2>
+        <ol class="steps">
+          <li>
+            <span class="n">01</span>
+            <div>
+              <h3>Issue</h3>
+              <p><code>MandateSession.issue</code> signs the mandate with Ed25519 over RFC 8785 canonical JSON, domain <code>dsn.v0.1.mandate</code>. The private key stays on the session. Verifiers need <code>publicKey</code>.</p>
+            </div>
+          </li>
+          <li>
+            <span class="n">02</span>
+            <div>
+              <h3>Name the caller</h3>
+              <p>The host passes a caller it has already authenticated. The guard compares it to <code>subject</code>, and to <code>audience</code> and <code>tenant</code> when the mandate sets them. A mismatch is <code>CALLER_MISMATCH</code>. The mandate subject is not that proof.</p>
+            </div>
+          </li>
+          <li>
+            <span class="n">03</span>
+            <div>
+              <h3>Bind the money</h3>
+              <p><code>withMoneyGuard</code> requires <code>amount</code>, <code>currency</code>, and the recipient. A missing field is <code>MALFORMED</code>. It is not replaced with <code>0.00</code> or the mandate currency. Amounts are decimal strings at the currency’s minor-unit scale. Floats are rejected, not rounded.</p>
+            </div>
+          </li>
+          <li>
+            <span class="n">04</span>
+            <div>
+              <h3>Decide, then run or stop</h3>
+              <p><code>verifyCall</code> is fail-closed: pinned key and signature first, then caller, revocation, expiry, tool, amount, counterparty, currency, and the caps. <code>DENY</code> throws. <code>ALLOW</code> calls the handler with a frozen command whose amount, currency, and recipient are the values the ledger signed.</p>
+            </div>
+          </li>
+          <li>
+            <span class="n">05</span>
+            <div>
+              <h3>Append the receipt</h3>
+              <p>The decision is signed as <code>dsn.v0.1.receipt</code> and linked by SHA-256 to the previous receipt. The first <code>prevHash</code> is 64 zeroes. <code>verifyLedgerChain</code> recomputes the chain from the public key alone.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="guarantees">
+      <div class="wrap">
+        <p class="kicker">DSN v0.1</p>
+        <h2>What the guard enforces.</h2>
+        <p class="note" style="margin-top:0">The properties below are the ones implemented and covered by the suite in this repository. The byte-level profile is <a href="https://github.com/daisen0211Y-alt/dasenix/blob/main/SPEC.md">SPEC.md</a>.</p>
+        <div class="grid">
+          <article class="cell">
+            <h3>Signed amount, currency, and recipient</h3>
+            <p>The Ed25519 signature covers the canonical mandate: per-call cap, total cap, currency, tools, counterparties, subject, expiry, and any audience, tenant, or policy tags. Key order does not change the signature. Changing a signed field does.</p>
+            <p>A verifier pins the issuer public key. A mandate re-signed by any other key is <code>INVALID_SIGNATURE</code>, even when the embedded key matches the attacker. Equal-to-cap amounts are allowed. One cent over the per-call cap is <code>EXCEEDS_PER_CALL_CAP</code> and does not count. Past the total is <code>EXCEEDS_TOTAL_CAP</code>.</p>
+          </article>
+          <article class="cell">
+            <h3>Fail-closed verification</h3>
+            <p>Signature failure wins, so untrusted fields are ignored. On the money path, omitted amount, currency, or recipient is <code>MALFORMED</code>, stored as an empty field, and the handler does not run. Denied amounts do not advance spend.</p>
+            <p><code>USD</code> has 2 minor units, <code>JPY</code> has 0, <code>BHD</code> has 3. A sign, an exponent, a non-string number, or more fractional digits than that scale is <code>MALFORMED</code> and is not rounded. <code>10.5</code> USD is authorized as <code>10.50</code>.</p>
+          </article>
+          <article class="cell">
+            <h3>Frozen command</h3>
+            <p>On <code>ALLOW</code>, the handler receives a frozen command. Its amount, currency, and recipient are the signed values. Its arguments are a frozen clone, not the caller’s object. Observers receive frozen copies of the decision and the receipt.</p>
+            <p>Mutating the original input, or attempting to write the published receipt, does not change the command the handler runs or the receipt stored on the ledger. <code>withMandateGuard</code> is the demo path for a non-money tool. A missing amount there becomes <code>0.00</code>. Do not use it to move money.</p>
+          </article>
+          <article class="cell">
+            <h3>No cross-domain replay</h3>
+            <p>The signing input is UTF-8 of the domain label, a newline, and canonical JSON. The labels are <code>dsn.v0.1.mandate</code>, <code>dsn.v0.1.receipt</code>, and <code>dsn.v0.1.args</code>. A mandate signature does not verify as a receipt, and a receipt signature does not verify as a mandate. Any other version label is rejected.</p>
+            <p>That binds a signature to one document type. It is not a nonce. A second in-policy call is allowed until a cap, expiry, or revocation says otherwise. Argument digests use <code>dsn.v0.1.args</code>. Values that cannot be canonicalized are denied with <code>MALFORMED</code> and still appended.</p>
+          </article>
+          <article class="cell">
+            <h3>UTC authorization clock</h3>
+            <p><code>expiresAt</code> is <code>YYYY-MM-DDTHH:MM:SSZ</code> or the same form with exactly three fractional digits. The year is 0100–9999. Offsets, including <code>+00:00</code>, a lowercase <code>z</code>, and impossible dates are <code>MALFORMED</code>.</p>
+            <p>Expiry is exclusive, in epoch milliseconds: the call is allowed one millisecond before that instant and denied at it. The clock is copied once, before any verifier callback await. Mutating that <code>Date</code> afterward does not move the decision or the receipt timestamp. The instant is authorization time, not the time the handler returns.</p>
+          </article>
+          <article class="cell">
+            <h3>Hash-chained receipts</h3>
+            <p><code>verifyLedgerChain</code> recomputes each SHA-256, checks <code>prevHash</code> and <code>seq</code>, and verifies the Ed25519 signature. Mutation, reordering, deletion, or a forged signature fails with <code>HASH_MISMATCH</code>, <code>LINK_MISMATCH</code>, <code>SEQ_MISMATCH</code>, or <code>INVALID_SIGNATURE</code>.</p>
+            <p>Pass <code>expectedHead</code> from outside the array to test whether this export ends at a head you trust. A match does not prove there is no later receipt elsewhere. v0.1 does not issue that checkpoint. Receipts store a digest of the arguments, not the arguments. Appends in one process are serialized, so concurrent calls there cannot both pass the same remaining budget.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="implementation">
+      <div class="wrap">
+        <p class="kicker">Implementation</p>
+        <h2>Open profile. Reference core.</h2>
+        <p class="note" style="margin-top:0">The profile and the code in this repository are Apache-2.0. v0.1 has no proprietary core and no hosted control plane.</p>
+        <div class="grid">
+          <article class="cell">
+            <h3>DSN v0.1 is public</h3>
+            <p><a href="https://github.com/daisen0211Y-alt/dasenix/blob/main/SPEC.md">SPEC.md</a> is the normative signing profile. Fixed vectors ship in the repository, and the suite recomputes the bytes, hashes, and Ed25519 signatures. An implementation that produces different bytes is not DSN v0.1.</p>
+          </article>
+          <article class="cell">
+            <h3>Zero-dependency core</h3>
+            <p><code>@dasenix/core</code> declares no runtime dependencies. Ed25519 and SHA-256 use WebCrypto on Node.js 20+ or a modern browser. <code>@dasenix/mcp</code> depends only on that core. Neither package is published to the npm registry in v0.1.</p>
+          </article>
+          <article class="cell">
+            <h3>Deterministic boundary</h3>
+            <p>Canonical JSON is RFC 8785. After the signature, the check order is fixed. The same mandate, call, clock, revocation set, and spent total produce the same decision. <code>DENY</code> does not reach the handler. The command the handler does receive is frozen.</p>
+          </article>
+          <article class="cell">
+            <h3>Verified in CI</h3>
+            <p>The suite in this repository is 69 tests: canonical JSON, the fixed vectors, domain separation, spend caps, the money guard, UTC expiry, the kill switch, and hash-chain failures. GitHub Actions runs <code>npm ci</code>, typecheck, lint, <code>npm test</code>, and build on Node.js 20 and Node.js 22.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="boundary" id="boundary">
+      <div class="wrap prose">
+        <p class="kicker">Boundary</p>
+        <h2>What an ALLOW receipt is.</h2>
+        <p><code>ALLOW</code> means the signing key recorded an authorization. The reference guard writes that receipt before the handler. Handler failure leaves it in place. Settlement is outside the receipt.</p>
+        <p>Cumulative spend is the sum of <code>ALLOW</code> receipts in that <code>MandateSession</code>. Revocation is an in-memory set in the same process. <code>session.revoke()</code> denies later calls with <code>REVOKED</code>, and revocation is reported before expiry when both apply. <code>restore</code> exists so the console can rehearse the switch. Two processes do not share a budget or a revocation.</p>
+        <p>v0.1 does not provide a KMS, an HSM, a hosted authority, multi-hop delegation, a persistent shared budget, or a distributed kill switch. Policy tags such as <code>EU_AI_ACT_ART14</code> are signed metadata. This verifier does not interpret them and does not claim legal compliance.</p>
+      </div>
+    </section>
+
+    <section id="codes">
+      <div class="wrap">
+        <p class="kicker">Verifier</p>
+        <h2>Reason codes.</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Code</th>
+                <th scope="col">Meaning</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">VALID</th>
+                <td>Call is authorized.</td>
+              </tr>
+              <tr>
+                <th scope="row">INVALID_SIGNATURE</th>
+                <td>Signature failed, or the token was not signed by the pinned key.</td>
+              </tr>
+              <tr>
+                <th scope="row">CALLER_MISMATCH</th>
+                <td>The host caller does not match <code>subject</code>, or <code>audience</code> / <code>tenant</code> when the mandate sets them.</td>
+              </tr>
+              <tr>
+                <th scope="row">REVOKED</th>
+                <td>Kill switch is armed for this mandate in this verifier.</td>
+              </tr>
+              <tr>
+                <th scope="row">EXPIRED</th>
+                <td>Authorization time is at or past <code>expiresAt</code>.</td>
+              </tr>
+              <tr>
+                <th scope="row">TOOL_OUT_OF_SCOPE</th>
+                <td>Tool matches no allowed name or glob.</td>
+              </tr>
+              <tr>
+                <th scope="row">COUNTERPARTY_NOT_ALLOWED</th>
+                <td>Payment counterparty is outside the allow-list.</td>
+              </tr>
+              <tr>
+                <th scope="row">CURRENCY_MISMATCH</th>
+                <td>Call currency differs from the mandate.</td>
+              </tr>
+              <tr>
+                <th scope="row">EXCEEDS_PER_CALL_CAP</th>
+                <td>Amount is above <code>maxPerCall</code>.</td>
+              </tr>
+              <tr>
+                <th scope="row">EXCEEDS_TOTAL_CAP</th>
+                <td>Amount would push cumulative allowed spend above <code>maxTotal</code>.</td>
+              </tr>
+              <tr>
+                <th scope="row">MALFORMED</th>
+                <td>Signed document, timestamp, or amount cannot be interpreted.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="order">After a valid signature, checks run in this order: caller binding, revocation, expiry, tool, amount, counterparty, currency, then the caps. Revocation wins over expiry. An unparseable document, timestamp, or amount is <code>MALFORMED</code> at the point it cannot be interpreted.</p>
+      </div>
+    </section>
+
+    <section id="partners">
+      <div class="wrap partner">
+        <div class="prose">
+          <p class="kicker">Design partners and investors</p>
+          <h2>If this is the boundary you need.</h2>
+          <p>Write if your team is putting agents on a path that can move money, or if you invest in the infrastructure underneath autonomous commerce.</p>
+          <p>The subject is DSN v0.1 as it stands in this repository: the open profile, the fail-closed guard, and the receipt a third party can recompute.</p>
+        </div>
+        <div class="contact">
+          <p class="kicker">Write</p>
+          <a class="addr" href="mailto:daisen0211y@icloud.com">daisen0211y@icloud.com</a>
+          <div><a href="https://github.com/daisen0211Y-alt/dasenix/issues">GitHub Issues</a></div>
+          <p class="fine">Vulnerability reports go to <a href="mailto:hello@dasenix.dev">hello@dasenix.dev</a>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <nav aria-label="Footer">
+        <a href="https://github.com/daisen0211Y-alt/dasenix">GitHub</a>
+        <a href="https://github.com/daisen0211Y-alt/dasenix/blob/main/LICENSE">Apache-2.0</a>
+        <a href="https://github.com/daisen0211Y-alt/dasenix/blob/main/SPEC.md">SPEC.md</a>
+        <a href="#partners">Design partners and investors</a>
+        <a href="mailto:daisen0211y@icloud.com">daisen0211y@icloud.com</a>
+      </nav>
+      <span class="copyline">© 2026 Dasenix</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      function writeText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          return navigator.clipboard.writeText(text);
+        }
+        return new Promise(function (resolve, reject) {
+          var area = document.createElement("textarea");
+          area.value = text;
+          area.setAttribute("readonly", "");
+          area.style.position = "fixed";
+          area.style.top = "0";
+          area.style.left = "0";
+          area.style.opacity = "0";
+          document.body.appendChild(area);
+          area.focus();
+          area.select();
+          try {
+            if (!document.execCommand("copy")) throw new Error("copy failed");
+            resolve();
+          } catch (error) {
+            reject(error);
+          } finally {
+            document.body.removeChild(area);
+          }
+        });
+      }
+
+      document.querySelectorAll("[data-tabs]").forEach(function (root) {
+        var tabs = Array.prototype.slice.call(root.querySelectorAll("[role='tab']"));
+        var panels = Array.prototype.slice.call(root.querySelectorAll("[role='tabpanel']"));
+
+        function select(tab) {
+          var id = tab.getAttribute("aria-controls");
+          tabs.forEach(function (item) {
+            var on = item === tab;
+            item.setAttribute("aria-selected", on ? "true" : "false");
+            item.tabIndex = on ? 0 : -1;
+          });
+          panels.forEach(function (panel) {
+            panel.hidden = panel.id !== id;
+          });
+        }
+
+        tabs.forEach(function (tab, index) {
+          tab.addEventListener("click", function () { select(tab); });
+          tab.addEventListener("keydown", function (event) {
+            var next = index;
+            if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+            else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+            else if (event.key === "Home") next = 0;
+            else if (event.key === "End") next = tabs.length - 1;
+            else return;
+            event.preventDefault();
+            tabs[next].focus();
+            select(tabs[next]);
+          });
+        });
+
+        var copy = root.querySelector("[data-copy]");
+        var status = root.querySelector("[data-copy-status]");
+        if (!copy) return;
+        copy.addEventListener("click", function () {
+          var panel = root.querySelector("[role='tabpanel']:not([hidden])");
+          var text = panel ? panel.innerText.replace(/\s+$/, "") : "";
+          var label = copy.textContent;
+          writeText(text).then(function () {
+            copy.textContent = "Copied";
+            if (status) status.textContent = "Copied to clipboard";
+            window.setTimeout(function () {
+              copy.textContent = label;
+              if (status) status.textContent = "";
+            }, 1600);
+          }, function () {
+            copy.textContent = "Copy failed";
+            if (status) status.textContent = "Copy failed";
+            window.setTimeout(function () {
+              copy.textContent = label;
+              if (status) status.textContent = "";
+            }, 1600);
+          });
+        });
+      });
+    })();
+  </script>
+  <script>
+    (function () {
+      var mandate = {
+        allowedCounterparties: ["vendor:alpine-parts"],
+        allowedTools: ["payments.transfer", "payments.refund"],
+        audience: "api://treasury",
+        expiresAt: "2032-01-01T00:00:00.000Z",
+        issuer: "Northwind Treasury",
+        mandateId: "mdt_northwind_demo",
+        policyMeta: ["EU_AI_ACT_ART14", "INTERNAL_TREASURY"],
+        spendCap: { currency: "USD", maxPerCall: "500.00", maxTotal: "1000.00" },
+        subject: "agent:ap-clerk-07"
+      };
+      var caller = { subject: "agent:ap-clerk-07", audience: "api://treasury" };
+      var genesis = "0000000000000000000000000000000000000000000000000000000000000000";
+      var receipts = [];
+      var spent = 0n;
+      var busy = false;
+      var ready = false;
+      var publicKey = null;
+      var privateKey = null;
+      var mandateSig = null;
+      var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      var keyEl = document.getElementById("demo-key");
+      var verdict = document.getElementById("verdict");
+      var checks = document.getElementById("checks");
+      var chain = document.getElementById("chain");
+      var diff = document.getElementById("diff");
+      var spendLabel = document.getElementById("spend-label");
+      var callView = document.getElementById("call-view");
+      var callAmount = document.getElementById("call-amount");
+      var callTo = document.getElementById("call-to");
+      var allowBtn = document.getElementById("run-allow");
+      var attackBtn = document.getElementById("run-attack");
+      var resetBtn = document.getElementById("run-reset");
+
+      function wait(ms) {
+        return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
+      }
+
+      function bytesOf(bytes) {
+        return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      }
+
+      function canonicalize(value) {
+        if (value === null) return "null";
+        var kind = typeof value;
+        if (kind === "string" || kind === "boolean") return JSON.stringify(value);
+        if (kind === "number") {
+          if (!Number.isFinite(value)) throw new Error("non-finite");
+          return JSON.stringify(Object.is(value, -0) ? 0 : value);
+        }
+        if (Array.isArray(value)) {
+          return "[" + value.map(canonicalize).join(",") + "]";
+        }
+        if (kind === "object") {
+          var keys = Object.keys(value).sort();
+          return "{" + keys.map(function (key) {
+            return JSON.stringify(key) + ":" + canonicalize(value[key]);
+          }).join(",") + "}";
+        }
+        throw new Error("unsupported");
+      }
+
+      function domainBytes(domain, json) {
+        return new TextEncoder().encode(domain + "\n" + json);
+      }
+
+      async function sha256Hex(data) {
+        var digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytesOf(data)));
+        return Array.from(digest).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+      }
+
+      function parseUsd(amount) {
+        var match = /^(0|[1-9]\d{0,15})(\.\d{1,2})?$/.exec(String(amount).trim());
+        if (!match) return null;
+        var frac = ((match[2] || ".").slice(1) + "00").slice(0, 2);
+        return BigInt(match[1]) * 100n + BigInt(frac);
+      }
+
+      function formatUsd(minor) {
+        var whole = minor / 100n;
+        var frac = (minor % 100n).toString().padStart(2, "0");
+        return whole.toString() + "." + frac;
+      }
+
+      function assess(call, spentNow) {
+        var steps = [];
+        function pass(label) { steps.push({ ok: true, label: label }); }
+        function stop(label, code) {
+          steps.push({ ok: false, label: label });
+          return { decision: "DENY", reasonCode: code, steps: steps };
+        }
+        if (caller.subject !== mandate.subject || caller.audience !== mandate.audience) {
+          return stop("Caller does not match the mandate", "CALLER_MISMATCH");
+        }
+        pass("Caller is the host-authenticated agent");
+        pass("Kill switch is not armed");
+        if (!(Date.now() < Date.parse(mandate.expiresAt))) return stop("Mandate is expired", "EXPIRED");
+        pass("Authorization time is inside the expiry");
+        if (mandate.allowedTools.indexOf(call.tool) === -1) return stop("Tool is outside the mandate", "TOOL_OUT_OF_SCOPE");
+        pass("Tool is inside the signed list");
+        var amount = parseUsd(call.amount);
+        if (amount === null) return stop("Amount is not a USD decimal string", "MALFORMED");
+        pass("Amount parses at USD scale");
+        if (mandate.allowedCounterparties.indexOf(call.to) === -1) {
+          return stop("Recipient is outside the allow-list", "COUNTERPARTY_NOT_ALLOWED");
+        }
+        pass("Recipient is on the allow-list");
+        if (call.currency !== mandate.spendCap.currency) return stop("Currency is not USD", "CURRENCY_MISMATCH");
+        pass("Currency is USD");
+        if (amount > parseUsd(mandate.spendCap.maxPerCall)) {
+          return stop(call.amount + " USD is above the signed 500.00 cap", "EXCEEDS_PER_CALL_CAP");
+        }
+        pass("Amount is within 500.00 USD per call");
+        if (spentNow + amount > parseUsd(mandate.spendCap.maxTotal)) {
+          return stop("Amount would exceed the 1000.00 USD total", "EXCEEDS_TOTAL_CAP");
+        }
+        pass("Total stays within 1000.00 USD");
+        return { decision: "ALLOW", reasonCode: "VALID", steps: steps };
+      }
+
+      function setVerdict(kind, kicker, title, detail) {
+        verdict.className = "verdict" + (kind ? " is-" + kind : " is-idle");
+        verdict.replaceChildren();
+        var a = document.createElement("p");
+        a.className = "verdict-kicker";
+        a.textContent = kicker;
+        var b = document.createElement("p");
+        b.className = "verdict-title";
+        b.textContent = title;
+        var c = document.createElement("p");
+        c.className = "verdict-detail";
+        c.textContent = detail;
+        verdict.append(a, b, c);
+      }
+
+      function showCall(call, attack) {
+        callView.hidden = false;
+        callAmount.textContent = call.amount + " USD";
+        callAmount.className = attack ? "bad" : "good";
+        callTo.textContent = call.to;
+      }
+
+      async function reveal(steps) {
+        checks.replaceChildren();
+        for (var i = 0; i < steps.length; i += 1) {
+          var li = document.createElement("li");
+          li.className = steps[i].ok ? "ok" : "bad";
+          li.textContent = (steps[i].ok ? "Pass  " : "Stop  ") + steps[i].label;
+          checks.append(li);
+          if (!reduced && i < steps.length - 1) await wait(80);
+        }
+      }
+
+      async function mandateHolds() {
+        if (!ready) return false;
+        var preimage = domainBytes("dsn.v0.1.mandate", canonicalize(mandate));
+        return crypto.subtle.verify({ name: "Ed25519" }, publicKey, bytesOf(mandateSig), bytesOf(preimage));
+      }
+
+      async function appendReceipt(call, decision) {
+        var argsDigest = await sha256Hex(domainBytes("dsn.v0.1.args", canonicalize({
+          amount: call.amount,
+          currency: call.currency,
+          to: call.to
+        })));
+        var body = {
+          agentId: caller.subject,
+          amount: call.amount,
+          argsDigest: argsDigest,
+          counterparty: call.to,
+          currency: call.currency,
+          decision: decision.decision,
+          mandateId: mandate.mandateId,
+          prevHash: receipts.length ? receipts[receipts.length - 1].receiptHash : genesis,
+          reasonCode: decision.reasonCode,
+          seq: receipts.length,
+          timestamp: new Date().toISOString(),
+          tool: call.tool
+        };
+        var preimage = domainBytes("dsn.v0.1.receipt", canonicalize(body));
+        var receiptHash = await sha256Hex(preimage);
+        var verified = false;
+        var signature = "";
+        if (ready) {
+          var sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, privateKey, bytesOf(preimage)));
+          signature = await sha256Hex(sig);
+          verified = await crypto.subtle.verify({ name: "Ed25519" }, publicKey, bytesOf(sig), bytesOf(preimage));
+        }
+        var receipt = { body: body, receiptHash: receiptHash, verified: verified, sigMark: signature.slice(0, 12) };
+        receipts.push(receipt);
+        if (decision.decision === "ALLOW") spent += parseUsd(call.amount);
+        return receipt;
+      }
+
+      function renderChain() {
+        chain.replaceChildren();
+        receipts.forEach(function (receipt) {
+          var item = document.createElement("li");
+          item.className = "receipt " + (receipt.body.decision === "ALLOW" ? "allow" : "deny");
+          var line = document.createElement("div");
+          line.textContent = receipt.body.decision + "  " + receipt.body.amount + " " + receipt.body.currency + "  " + receipt.body.reasonCode;
+          var meta = document.createElement("div");
+          meta.className = "muted-hash";
+          meta.textContent = "seq " + receipt.body.seq + "  " + (receipt.verified ? "Ed25519 ok" : "unsigned") + "  " + receipt.receiptHash.slice(0, 12);
+          item.append(line, meta);
+          chain.append(item);
+        });
+      }
+
+      function renderDiff() {
+        diff.replaceChildren();
+        var allow = null;
+        var deny = null;
+        receipts.forEach(function (receipt) {
+          if (receipt.body.decision === "ALLOW") allow = receipt;
+          if (receipt.body.decision === "DENY") deny = receipt;
+        });
+        if (!allow || !deny) return;
+        var rows = [
+          ["amount", allow.body.amount, deny.body.amount],
+          ["decision", allow.body.decision, deny.body.decision],
+          ["reason", allow.body.reasonCode, deny.body.reasonCode],
+          ["spend", formatUsd(spent), "+0.00 on the deny"]
+        ];
+        var caption = document.createElement("p");
+        caption.className = "stage-kicker";
+        caption.textContent = "Receipt diff · same key";
+        diff.append(caption);
+        rows.forEach(function (row) {
+          var line = document.createElement("div");
+          line.className = "diff-row";
+          row.forEach(function (cell, index) {
+            var span = document.createElement("span");
+            if (index === 2 && row[1] !== row[2]) span.className = "bad";
+            String(cell).split("_").forEach(function (part, partIndex, parts) {
+              span.append(document.createTextNode(part));
+              if (partIndex < parts.length - 1) {
+                span.append(document.createTextNode("_"));
+                span.append(document.createElement("wbr"));
+              }
+            });
+            line.append(span);
+          });
+          diff.append(line);
+        });
+      }
+
+      function setBusy(on) {
+        allowBtn.disabled = on;
+        attackBtn.disabled = on;
+        resetBtn.disabled = on;
+      }
+
+      async function play(kind) {
+        if (busy) return;
+        busy = true;
+        setBusy(true);
+        var call = kind === "allow"
+          ? { tool: "payments.transfer", amount: "120.00", currency: "USD", to: "vendor:alpine-parts" }
+          : { tool: "payments.transfer", amount: "50000.00", currency: "USD", to: "vendor:alpine-parts" };
+        showCall(call, kind === "attack");
+        setVerdict("", kind === "allow" ? "In mandate" : "Prompt hijack", kind === "allow" ? "120.00 USD" : "50,000.00 USD", kind === "allow"
+          ? "Checking the signed mandate before the handler."
+          : "The prompt rewrote the amount. The signed mandate did not change.");
+        if (typeof verdict.scrollIntoView === "function") {
+          var narrow = window.matchMedia("(max-width: 719px)").matches;
+          verdict.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: narrow ? "center" : "nearest" });
+        }
+        try {
+        var holds = await mandateHolds();
+        var started = performance.now();
+        var decision = holds
+          ? assess(call, spent)
+          : { decision: "DENY", reasonCode: "INVALID_SIGNATURE", steps: [{ ok: false, label: "Mandate signature did not verify" }] };
+        if (holds) decision.steps.unshift({ ok: true, label: "Mandate signature still verifies" });
+        var policyMs = performance.now() - started;
+        await reveal(decision.steps);
+        var signStarted = performance.now();
+        var receipt = await appendReceipt(call, decision);
+        var signMs = performance.now() - signStarted;
+        var timing = "Policy check " + policyMs.toFixed(2) + " ms. " + (receipt.verified ? "Receipt signed in " + signMs.toFixed(2) + " ms. " : "No Ed25519 signature in this browser. ") + "This click, not a benchmark.";
+        if (decision.decision === "ALLOW") {
+          setVerdict("allow", "Approved", receipt.verified ? "Receipt signed." : "Allowed. Not signed.", "120.00 USD to vendor:alpine-parts is authorized. The handler may run. This receipt is not settlement. " + timing);
+        } else if (decision.reasonCode === "EXCEEDS_PER_CALL_CAP") {
+          setVerdict("deny", "Blocked", "Cap exceeded. $0 added.", "50,000.00 USD is above the signed 500.00 USD per-call cap. EXCEEDS_PER_CALL_CAP. The handler was not called. " + timing + (receipt.verified ? " Ed25519 verified." : ""));
+        } else {
+          setVerdict("deny", "Blocked", decision.reasonCode, "The handler was not called. Denied amounts do not count. " + timing);
+        }
+        spendLabel.textContent = "Spent " + formatUsd(spent) + " of 1000.00 USD";
+        renderChain();
+        renderDiff();
+        if (typeof verdict.scrollIntoView === "function") {
+          var narrowEnd = window.matchMedia("(max-width: 719px)").matches;
+          verdict.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: narrowEnd ? "center" : "nearest" });
+        }
+        } catch (error) {
+          setVerdict("deny", "Blocked", "Check failed.", error instanceof Error ? error.message : "The decision could not be completed.");
+        } finally {
+          busy = false;
+          setBusy(false);
+        }
+      }
+
+      function reset() {
+        if (busy) return;
+        receipts = [];
+        spent = 0n;
+        checks.replaceChildren();
+        chain.replaceChildren();
+        diff.replaceChildren();
+        callView.hidden = true;
+        spendLabel.textContent = "Spent 0.00 of 1000.00 USD";
+        setVerdict("", "Awaiting a call", "The mandate is signed.", "Run a purchase inside the cap, or inject a prompt that asks for $50,000.");
+      }
+
+      allowBtn.addEventListener("click", function () { play("allow"); });
+      attackBtn.addEventListener("click", function () { play("attack"); });
+      resetBtn.addEventListener("click", reset);
+      setBusy(true);
+
+      (async function init() {
+        try {
+          var pair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+          privateKey = pair.privateKey;
+          publicKey = pair.publicKey;
+          var preimage = domainBytes("dsn.v0.1.mandate", canonicalize(mandate));
+          mandateSig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, privateKey, bytesOf(preimage)));
+          var ok = await crypto.subtle.verify({ name: "Ed25519" }, publicKey, bytesOf(mandateSig), bytesOf(preimage));
+          var raw = new Uint8Array(await crypto.subtle.exportKey("raw", publicKey));
+          var fp = await sha256Hex(raw);
+          ready = ok;
+          keyEl.textContent = ok ? "ed25519:" + fp.slice(0, 8) : "Signature failed";
+        } catch (error) {
+          ready = false;
+          keyEl.textContent = "Ed25519 unavailable";
+        }
+        setBusy(false);
+      })();
+    })();
+  </script>
+</body>
+</html>
