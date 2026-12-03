@@ -29,4 +29,4 @@ Send vulnerabilities to [hello@dasenix.dev](mailto:hello@dasenix.dev). See [SECU
 
 ## License
 
-This project is [MIT](LICENSE). Contributions are accepted under the same license.
+This project is [Apache-2.0](LICENSE). Contributions are accepted under the same license.
