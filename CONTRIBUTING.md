@@ -14,7 +14,7 @@ npm run lint
 npm run build
 ```
 
-`npm test` is the conformance suite, including canonical JSON, domain separation, spend-cap boundaries, malformed amounts, expiry, the kill switch, and hash-chain failure codes. `npm run build` produces `@dasenix/core`, `@dasenix/mcp`, and the console export in `apps/console/out`.
+`npm test` is the conformance suite, including RFC 8785 canonical JSON, the fixed vectors in `packages/core/fixtures/dsn-v0.1-vectors.json`, domain separation, spend-cap boundaries, the money guard, UTC expiry, the kill switch, and hash-chain failure codes. `npm run build` produces `@dasenix/core`, `@dasenix/mcp`, and the console export in `apps/console/out`.
 
 ## Pull requests
 

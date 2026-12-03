@@ -15,8 +15,13 @@ import type {
 } from "@dasenix/core";
 
 /**
- * Issuer key, signed mandate, kill switch, and execution ledger for one agent authority.
+ * Issuer key, signed mandate, kill switch, and authorization ledger for one process.
  * The private key never leaves this object. Verifiers only need `publicKey`.
+ *
+ * Cumulative spend and kill-switch revocation live in this instance's memory.
+ * A second process with the same mandate does not see them. `restore` exists
+ * so a demo can rehearse revocation. Persistent atomic reservation, distributed
+ * signed revocation, and external signed checkpoints are outside v0.1.
  */
 export class MandateSession {
   private constructor(
@@ -46,7 +51,7 @@ export class MandateSession {
     this.revocation.revoke(this.signed.mandate.mandateId);
   }
 
-  /** Demo-only. Production revocation logs are monotonic. */
+  /** Demo-only. This in-memory set is not a distributed kill switch. */
   restore(): void {
     this.revocation.restore(this.signed.mandate.mandateId);
   }

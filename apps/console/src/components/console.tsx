@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
-import { fingerprint, formatMinor, normalizeAmount, parseMinor, verifyLedgerChain } from "@dasenix/core";
+import { fingerprint, formatAmount, parseAmount, parseUtcTimestamp, verifyLedgerChain } from "@dasenix/core";
 import type { ChainVerification, ExecutionReceipt, SignedMandate } from "@dasenix/core";
 import { MandateDeniedError, MandateSession, withMandateGuard } from "@dasenix/mcp";
 import { Button } from "@/components/ui/button";
@@ -63,7 +63,10 @@ interface MandateContextValue {
   tamperOn: boolean;
   tamperIndex: number | null;
   toggleTamper: () => void;
-  verification: ChainVerification | null;
+  integrity: ChainVerification | null;
+  completeness: ChainVerification | null;
+  expectedHead: string;
+  setExpectedHead: (value: string) => void;
 }
 
 const MandateContext = createContext<MandateContextValue | null>(null);
@@ -93,7 +96,9 @@ export function Console() {
   const [last, setLast] = useState<RunRecord | null>(null);
   const [history, setHistory] = useState<RunRecord[]>([]);
   const [tamperOn, setTamperOn] = useState(false);
-  const [verification, setVerification] = useState<ChainVerification | null>(null);
+  const [integrity, setIntegrity] = useState<ChainVerification | null>(null);
+  const [completenessResult, setCompletenessResult] = useState<{ head: string; result: ChainVerification } | null>(null);
+  const [expectedHead, setExpectedHead] = useState("");
   const sessionRef = useRef<MandateSession | null>(null);
 
   useEffect(() => {
@@ -133,15 +138,32 @@ export function Console() {
     if (!publicKey) return;
     let active = true;
     void verifyLedgerChain(displayedReceipts, publicKey).then((result) => {
-      if (active) setVerification(result);
+      if (active) setIntegrity(result);
     });
     return () => {
       active = false;
     };
   }, [displayedReceipts, publicKey]);
 
+  useEffect(() => {
+    if (!publicKey || !integrity?.valid) return;
+    const head = expectedHead.trim();
+    if (!head) return;
+    let active = true;
+    void verifyLedgerChain(displayedReceipts, publicKey, { expectedHead: head }).then((result) => {
+      if (active) setCompletenessResult({ head, result });
+    });
+    return () => {
+      active = false;
+    };
+  }, [displayedReceipts, publicKey, expectedHead, integrity]);
+
+  const independentHead = expectedHead.trim();
+  const completeness =
+    integrity?.valid && independentHead && completenessResult?.head === independentHead ? completenessResult.result : null;
+
   const copy = COPY[lang];
-  const remaining = signed ? remainingOf(signed.mandate.spendCap.maxTotal, spent) : null;
+  const remaining = signed ? remainingOf(signed.mandate.spendCap.maxTotal, spent, signed.mandate.spendCap.currency) : null;
   const dirty = isDirty(form, signed);
 
   function chooseLang(next: Lang) {
@@ -175,7 +197,7 @@ export function Console() {
       setPublicKey(session.publicKey);
       setKeyFingerprint(await fingerprint(session.publicKey));
       setRevoked(false);
-      setSpent("0.00");
+      setSpent(formatAmount(0n, form.currency));
       setReceipts([]);
       setHistory([]);
       setLast(null);
@@ -217,9 +239,10 @@ export function Console() {
           {
             session,
             amount: () => step.amount,
+            currency: () => session.mandate.mandate.spendCap.currency,
             counterparty: () => step.counterparty,
             ...(scenario.mode === "expired"
-              ? { now: () => new Date(Date.parse(session.mandate.mandate.expiresAt) + 1000) }
+              ? { now: () => new Date(parseUtcTimestamp(session.mandate.mandate.expiresAt) + 1000) }
               : {}),
             onRecorded: (event) => {
               box.decision = event.decision.decision;
@@ -295,7 +318,10 @@ export function Console() {
       if (receipts.length === 0) return;
       setTamperOn((current) => !current);
     },
-    verification,
+    integrity,
+    completeness,
+    expectedHead,
+    setExpectedHead,
   };
 
   const tabs: { id: TabId; label: string }[] = [
@@ -440,8 +466,8 @@ function toDraft(form: MandateForm) {
     subject: form.subject.trim(),
     allowedTools: [...form.tools],
     spendCap: {
-      maxPerCall: normalizeAmount(form.maxPerCall),
-      maxTotal: normalizeAmount(form.maxTotal),
+      maxPerCall: normalizeCap(form.maxPerCall, form.currency),
+      maxTotal: normalizeCap(form.maxTotal, form.currency),
       currency: form.currency,
     },
     allowedCounterparties: [...form.counterparties],
@@ -450,13 +476,17 @@ function toDraft(form: MandateForm) {
   };
 }
 
+function normalizeCap(amount: string, currency: string): string {
+  return formatAmount(parseAmount(amount.trim(), currency), currency);
+}
+
 function validateForm(form: MandateForm, copy: Copy): string | null {
   if (!form.issuer.trim()) return copy.needPrincipal;
   if (!form.subject.trim()) return copy.needAgent;
   if (form.tools.length === 0) return copy.needTool;
   try {
-    const perCall = parseMinor(form.maxPerCall.trim());
-    const total = parseMinor(form.maxTotal.trim());
+    const perCall = parseAmount(form.maxPerCall.trim(), form.currency);
+    const total = parseAmount(form.maxTotal.trim(), form.currency);
     if (perCall > total) return copy.capOrder;
   } catch {
     return copy.badAmount;
@@ -476,8 +506,8 @@ function isDirty(form: MandateForm, signed: SignedMandate | null): boolean {
       form.counterparties.join("|") !== mandate.allowedCounterparties.join("|") ||
       form.policies.join("|") !== mandate.policyMeta.join("|") ||
       form.currency !== mandate.spendCap.currency ||
-      normalizeAmount(form.maxPerCall) !== mandate.spendCap.maxPerCall ||
-      normalizeAmount(form.maxTotal) !== mandate.spendCap.maxTotal ||
+      normalizeCap(form.maxPerCall, form.currency) !== mandate.spendCap.maxPerCall ||
+      normalizeCap(form.maxTotal, form.currency) !== mandate.spendCap.maxTotal ||
       new Date(form.expiresLocal).toISOString() !== mandate.expiresAt
     );
   } catch {
@@ -485,8 +515,8 @@ function isDirty(form: MandateForm, signed: SignedMandate | null): boolean {
   }
 }
 
-function remainingOf(maxTotal: string, spent: string): string {
-  const left = parseMinor(maxTotal) - parseMinor(spent);
+function remainingOf(maxTotal: string, spent: string, currency: string): string {
+  const left = parseAmount(maxTotal, currency) - parseAmount(spent, currency);
   const zero = BigInt(0);
-  return formatMinor(left < zero ? zero : left);
+  return formatAmount(left < zero ? zero : left, currency);
 }

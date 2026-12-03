@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "DSN v0.1 Ed25519 mandate issuer, policy verifier, and hash-chained execution ledger.",
+  "description": "DSN v0.1 Ed25519 mandate issuer, policy verifier, and hash-chained authorization ledger.",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

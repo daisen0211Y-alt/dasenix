@@ -1,15 +1,18 @@
-export { CanonicalError, canonicalize } from "./canonical.js";
+export { CanonicalError, canonicalize, parseStrictJson } from "./canonical.js";
 export {
+  ARGS_DOMAIN,
   MANDATE_DOMAIN,
   RECEIPT_DOMAIN,
+  SIGNING_PROFILE_VERSION,
   domainBytes,
   fingerprint,
   generateKeyPair,
   sha256Hex,
   sign,
+  signingDomain,
   verify,
 } from "./crypto.js";
-export type { KeyPair } from "./crypto.js";
+export type { KeyPair, SigningKind } from "./crypto.js";
 export { randomId } from "./ids.js";
 export {
   GENESIS_HASH,
@@ -24,15 +27,27 @@ export type {
   ChainVerification,
   ExecutionReceipt,
   LedgerAuthorizeInput,
+  LedgerOptions,
   ReceiptBody,
 } from "./ledger.js";
 export { issueMandate } from "./mandate.js";
 export type { MandateDraft } from "./mandate.js";
 export { matchPattern, toolInScope, counterpartyAllowed } from "./match.js";
-export { MoneyError, amountToString, formatMinor, normalizeAmount, parseMinor } from "./money.js";
-export { REASON_CODES, mandateSigningBytes, verifyCall, verifyMandateSignature } from "./policy.js";
+export {
+  CURRENCY_CODE,
+  MoneyError,
+  amountToString,
+  currencyScale,
+  formatAmount,
+  formatMinor,
+  normalizeAmount,
+  parseAmount,
+  parseMinor,
+} from "./money.js";
+export { REASON_CODES, mandateDocument, mandateSigningBytes, verifyCall, verifyMandateSignature } from "./policy.js";
 export type {
   CallRequest,
+  CallerContext,
   DenyReason,
   Mandate,
   PolicyDecision,
@@ -42,3 +57,4 @@ export type {
   VerifierOptions,
 } from "./policy.js";
 export { RevocationRegistry } from "./revocation.js";
+export { TimeError, isUtcTimestamp, parseUtcTimestamp } from "./time.js";

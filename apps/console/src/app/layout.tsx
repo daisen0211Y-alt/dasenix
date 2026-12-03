@@ -21,7 +21,7 @@ const newsreader = Newsreader({
 export const metadata: Metadata = {
   title: "Dasenix — DSN v0.1",
   description:
-    "Dasenix implements DSN v0.1, Delegated Signing Notation: signed authority and a tamper-evident execution ledger for AI agents.",
+    "Dasenix implements DSN v0.1: signed mandates and verifiable authorization decisions for AI agents.",
 };
 
 const themeScript = `(function(){try{var t=localStorage.getItem("dasenix.theme");var d=t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark");}catch(e){}})();`;

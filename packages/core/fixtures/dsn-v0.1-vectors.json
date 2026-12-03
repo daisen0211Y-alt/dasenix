@@ -1,0 +1,88 @@
+{
+  "profile": "dsn.v0.1",
+  "canonicalization": "RFC8785",
+  "description": "Fixed DSN v0.1 signing vectors. External implementations can reproduce every byte without the Dasenix SDK. Signatures are Ed25519 over the signing input, not over the SHA-256 digest. The digest is lowercase hex of those same bytes.",
+  "key": {
+    "note": "RFC 8032 Ed25519 TEST 1. privateKey and publicKey are unpadded base64url of the 32-byte seed and the 32-byte public key.",
+    "seedHex": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+    "publicKeyHex": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+    "privateKeyBase64Url": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+    "publicKeyBase64Url": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+  },
+  "jcs": {
+    "integerIndexKeys": {
+      "input": {
+        "2": 2,
+        "10": 1,
+        "a": 3
+      },
+      "canonicalJson": "{\"10\":1,\"2\":2,\"a\":3}"
+    },
+    "rfc8785Section321Sample": {
+      "canonicalJson": "{\"literals\":[null,true,false],\"numbers\":[333333333.3333333,1e+30,4.5,0.002,1e-27],\"string\":\"€$\\u000f\\nA'B\\\"\\\\\\\\\\\"/\"}"
+    }
+  },
+  "mandate": {
+    "domain": "dsn.v0.1.mandate",
+    "canonicalJson": "{\"allowedCounterparties\":[\"vendor:alpine-parts\"],\"allowedTools\":[\"crm.read_customer\",\"payments.transfer\"],\"expiresAt\":\"2032-01-01T00:00:00.000Z\",\"issuer\":\"Northwind Treasury\",\"mandateId\":\"mdt_01JEXAMPLEMANDATE0001\",\"policyMeta\":[\"EU_AI_ACT_ART14\",\"INTERNAL_TREASURY\"],\"spendCap\":{\"currency\":\"USD\",\"maxPerCall\":\"500.00\",\"maxTotal\":\"1000.00\"},\"subject\":\"agent:ap-clerk-07\"}",
+    "signingUtf8Hex": "64736e2e76302e312e6d616e646174650a7b22616c6c6f776564436f756e74657270617274696573223a5b2276656e646f723a616c70696e652d7061727473225d2c22616c6c6f776564546f6f6c73223a5b2263726d2e726561645f637573746f6d6572222c227061796d656e74732e7472616e73666572225d2c22657870697265734174223a22323033322d30312d30315430303a30303a30302e3030305a222c22697373756572223a224e6f72746877696e64205472656173757279222c226d616e646174654964223a226d64745f30314a4558414d504c454d414e4441544530303031222c22706f6c6963794d657461223a5b2245555f41495f4143545f4152543134222c22494e5445524e414c5f5452454153555259225d2c227370656e64436170223a7b2263757272656e6379223a22555344222c226d617850657243616c6c223a223530302e3030222c226d6178546f74616c223a22313030302e3030227d2c227375626a656374223a226167656e743a61702d636c65726b2d3037227d",
+    "sha256Hex": "cb1f43dbffaad2e61a95fd05b7e962d2bb1b9a34b3360764bd08b170b96cefb9",
+    "signatureBase64Url": "6HOWhrZEfXeLo_CTRW3orHCw0x9P9lz1mF8-Ets5Bl9oALq8Utn0plarM7mg0wDfomlhsE2jAwcit6X7M48QCQ",
+    "document": {
+      "mandateId": "mdt_01JEXAMPLEMANDATE0001",
+      "issuer": "Northwind Treasury",
+      "subject": "agent:ap-clerk-07",
+      "allowedTools": [
+        "crm.read_customer",
+        "payments.transfer"
+      ],
+      "spendCap": {
+        "maxPerCall": "500.00",
+        "maxTotal": "1000.00",
+        "currency": "USD"
+      },
+      "allowedCounterparties": [
+        "vendor:alpine-parts"
+      ],
+      "expiresAt": "2032-01-01T00:00:00.000Z",
+      "policyMeta": [
+        "EU_AI_ACT_ART14",
+        "INTERNAL_TREASURY"
+      ]
+    }
+  },
+  "args": {
+    "domain": "dsn.v0.1.args",
+    "canonicalJson": "{\"amount\":\"120.00\",\"memo\":\"invoice 441\",\"to\":\"vendor:alpine-parts\"}",
+    "signingUtf8Hex": "64736e2e76302e312e617267730a7b22616d6f756e74223a223132302e3030222c226d656d6f223a22696e766f69636520343431222c22746f223a2276656e646f723a616c70696e652d7061727473227d",
+    "sha256Hex": "ca235daa495ba81b5dd9692c74943260782affa3035e3f938abb66b873828318",
+    "signatureBase64Url": "xKDTYElFWjHl4NlLMORk4jB-CNwR_VrYlyNt2LVktxYWy6UCsfsPCwKvexv0zemOfe-YX_bXNkGO6KyQqS8nCw",
+    "document": {
+      "amount": "120.00",
+      "memo": "invoice 441",
+      "to": "vendor:alpine-parts"
+    }
+  },
+  "receipt": {
+    "domain": "dsn.v0.1.receipt",
+    "canonicalJson": "{\"agentId\":\"agent:ap-clerk-07\",\"amount\":\"120.00\",\"argsDigest\":\"ca235daa495ba81b5dd9692c74943260782affa3035e3f938abb66b873828318\",\"counterparty\":\"vendor:alpine-parts\",\"currency\":\"USD\",\"decision\":\"ALLOW\",\"mandateId\":\"mdt_01JEXAMPLEMANDATE0001\",\"prevHash\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"reasonCode\":\"VALID\",\"seq\":0,\"timestamp\":\"2030-06-15T12:00:00.000Z\",\"tool\":\"payments.transfer\"}",
+    "signingUtf8Hex": "64736e2e76302e312e726563656970740a7b226167656e744964223a226167656e743a61702d636c65726b2d3037222c22616d6f756e74223a223132302e3030222c2261726773446967657374223a2263613233356461613439356261383162356464393639326337343934333236303738326166666133303335653366393338616262363662383733383238333138222c22636f756e7465727061727479223a2276656e646f723a616c70696e652d7061727473222c2263757272656e6379223a22555344222c226465636973696f6e223a22414c4c4f57222c226d616e646174654964223a226d64745f30314a4558414d504c454d414e4441544530303031222c227072657648617368223a2230303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030222c22726561736f6e436f6465223a2256414c4944222c22736571223a302c2274696d657374616d70223a22323033302d30362d31355431323a30303a30302e3030305a222c22746f6f6c223a227061796d656e74732e7472616e73666572227d",
+    "sha256Hex": "99f504000859e884787d133d60481c5661fc4da0de5e8910aa66dd21e4e5cd93",
+    "signatureBase64Url": "4rZFV1H4oW_4dWUpPWRwRNpSqcTDwwNaKo8RAArxAJoQewoDg0HUd7o_7p2cw8l6F1uAebh52EaQB2DdNEM9Cw",
+    "document": {
+      "seq": 0,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "mandateId": "mdt_01JEXAMPLEMANDATE0001",
+      "agentId": "agent:ap-clerk-07",
+      "tool": "payments.transfer",
+      "argsDigest": "ca235daa495ba81b5dd9692c74943260782affa3035e3f938abb66b873828318",
+      "amount": "120.00",
+      "currency": "USD",
+      "counterparty": "vendor:alpine-parts",
+      "decision": "ALLOW",
+      "reasonCode": "VALID",
+      "timestamp": "2030-06-15T12:00:00.000Z"
+    },
+    "preimageMatchesSigningUtf8": true
+  }
+}

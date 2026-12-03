@@ -1,8 +1,31 @@
 import { asBuffer, base64UrlToBytes, bytesToBase64Url, bytesToHex, utf8 } from "./bytes.js";
 
+/**
+ * The only signing profile this verifier accepts.
+ * There is no version negotiation. Any other version is rejected.
+ */
+export const SIGNING_PROFILE_VERSION = "v0.1";
+
+export type SigningKind = "mandate" | "receipt" | "args";
+
+/**
+ * Domain label `dsn.v0.1.<kind>`.
+ * Throws for any version other than {@link SIGNING_PROFILE_VERSION}.
+ */
+export function signingDomain(kind: SigningKind | string, version: string = SIGNING_PROFILE_VERSION): string {
+  if (version !== SIGNING_PROFILE_VERSION) {
+    throw new Error(`Unknown DSN signing profile version: ${version}`);
+  }
+  if (kind !== "mandate" && kind !== "receipt" && kind !== "args") {
+    throw new Error(`Unknown DSN signing profile label: ${String(kind)}`);
+  }
+  return `dsn.${version}.${kind}`;
+}
+
 /** Domain separation so a DSN v0.1 mandate signature can never be replayed as a receipt, or the reverse. */
-export const MANDATE_DOMAIN = "dsn.v0.1.mandate";
-export const RECEIPT_DOMAIN = "dsn.v0.1.receipt";
+export const MANDATE_DOMAIN = signingDomain("mandate");
+export const RECEIPT_DOMAIN = signingDomain("receipt");
+export const ARGS_DOMAIN = signingDomain("args");
 
 const ED25519 = { name: "Ed25519" };
 
@@ -27,7 +50,20 @@ function subtle(): Subtle {
   return candidate;
 }
 
+/**
+ * Signing input: UTF-8(`domain` + U+000A + canonical JSON).
+ * The signature and the SHA-256 digest are both over these bytes, not over the digest.
+ * Keys and signatures are base64url without padding. Digests are lowercase hex.
+ */
 export function domainBytes(domain: string, canonical: string): Uint8Array {
+  if (
+    domain !== MANDATE_DOMAIN &&
+    domain !== RECEIPT_DOMAIN &&
+    domain !== ARGS_DOMAIN &&
+    domain !== "dsn.v0.1.args.unrepresentable"
+  ) {
+    throw new Error(`Unknown DSN signing profile domain: ${domain}`);
+  }
   return utf8(`${domain}\n${canonical}`);
 }
 

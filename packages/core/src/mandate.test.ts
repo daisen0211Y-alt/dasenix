@@ -260,5 +260,6 @@ describe("amounts", () => {
     expect(normalizeAmount("500.1")).toBe("500.10");
     expect(() => parseMinor("1e2")).toThrow();
     expect(() => parseMinor("-1.00")).toThrow();
+    expect(() => normalizeAmount(1.1)).toThrow();
   });
 });

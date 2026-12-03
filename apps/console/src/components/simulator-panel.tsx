@@ -27,6 +27,7 @@ export function SimulatorPanel() {
       <section className="order-2 min-w-0 lg:order-1">
         <h2 className="font-serif text-2xl tracking-tight">{copy.simTitle}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{copy.simBody}</p>
+        <p className="mt-3 rounded-lg border border-dashed px-3 py-2 text-xs leading-5 text-muted-foreground">{copy.demoBanner}</p>
         <div className="mt-4 grid gap-2">
           {SCENARIOS.map((scenario) => {
             const text = copy.scenarios[scenario.id];
@@ -110,6 +111,7 @@ function DecisionStage() {
             {last.amount !== "0.00" ? ` · ${last.amount} ${last.currency}` : ""}
           </p>
           <p className="mt-3 text-sm">{last.handlerInvoked ? copy.handlerInvoked : copy.handlerSkipped}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{copy.receiptNote}</p>
           {last.decision === "DENY" ? <p className="text-sm text-muted-foreground">{copy.spendUnchanged}</p> : null}
           {last.remaining ? (
             <p className="nums mt-3 font-mono text-sm">
